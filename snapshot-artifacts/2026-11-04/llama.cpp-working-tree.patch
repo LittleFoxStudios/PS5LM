@@ -1,0 +1,2443 @@
+diff --git a/common/common.cpp b/common/common.cpp
+index c5db228329f5506de623217304bcb3980887c0f5..d82a5ee22e2b5102c6bde16f4ceb0379538651dc 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -33,6 +33,11 @@
+ #include <unordered_set>
+ #include <vector>
+ 
++#if defined(__PROSPERO__)
++#include <pthread.h>
++extern "C" int scePthreadGetaffinity(pthread_t thread, uint64_t * mask);
++#endif
++
+ #if defined(__APPLE__) && defined(__MACH__)
+ #include <sys/types.h>
+ #include <sys/sysctl.h>
+@@ -203,6 +208,16 @@ static int cpu_count_math_cpus(int n_cpu) {
+  * Returns number of CPUs on system that are useful for math.
+  */
+ int32_t common_cpu_get_num_math() {
++#if defined(__PROSPERO__)
++    // PS5: a payload runs only on the cores its affinity mask allows (5 of 16 on
++    // firmware 13.60), and the console's own services share them. Keep two free:
++    // using all of them starves those services and the console shuts down.
++    uint64_t mask = 0;
++    if (scePthreadGetaffinity(pthread_self(), &mask) == 0 && mask != 0) {
++        return std::max(1, __builtin_popcountll(mask) - 2);
++    }
++    return 2;
++#endif
+ #if defined(__x86_64__) && defined(__linux__) && !defined(__ANDROID__)
+     int n_cpu = sysconf(_SC_NPROCESSORS_ONLN);
+     if (n_cpu < 1) {
+@@ -264,6 +279,11 @@ bool set_process_priority(enum ggml_sched_priority prio) {
+     if (prio == GGML_SCHED_PRIO_NORMAL) {
+         return true;
+     }
++#if defined(__PROSPERO__)
++    // PS5: what setpriority does to a payload is unknown. ggml lowers its own
++    // threads' Sony priority for --prio -1 and refuses to raise them.
++    return prio == GGML_SCHED_PRIO_LOW;
++#endif
+ 
+     int p = 0;
+     switch (prio) {
+diff --git a/common/common.h b/common/common.h
+index b6683fe671001c08a18d4b185b8582b38c6498b0..b6bb1852b62fb4401b8a2154570751a5f30446aa 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -74,7 +74,11 @@ struct common_cpu_params {
+     bool     mask_valid                  = false;   // Default: any CPU
+     enum ggml_sched_priority  priority   = GGML_SCHED_PRIO_NORMAL;  // Scheduling prio : (0 - normal, 1 - medium, 2 - high, 3 - realtime)
+     bool     strict_cpu                  = false;   // Use strict CPU placement
++#if defined(__PROSPERO__)
++    uint32_t poll                        = 0;       // PS5: no busy-waiting, the few cores a payload gets are shared with the system
++#else
+     uint32_t poll                        = 50;      // Polling (busywait) level (0 - no polling, 100 - mostly polling)
++#endif
+ };
+ 
+ int32_t common_cpu_get_num_physical_cores();
+diff --git a/common/jinja/value.cpp b/common/jinja/value.cpp
+index 6edd8b96f23f4c9f7e03430ef386df360dbc2783..d467942e0364b20b172c29d7b89d7bed2ff9b5fe 100644
+--- a/common/jinja/value.cpp
++++ b/common/jinja/value.cpp
+@@ -5,6 +5,8 @@
+ // for converting from JSON to jinja values
+ #include "json.h"
+ 
++#include <charconv>
++#include <cmath>
+ #include <sstream>
+ #include <string>
+ #include <cctype>
+@@ -1519,6 +1521,46 @@ void global_from_json(context & ctx, const common_json & json_obj, bool mark_inp
+ 
+ // recursively convert value to JSON string
+ // TODO: avoid circular references
++// A float as Python's json.dumps writes it (repr): the shortest digits that read back the same
++// value, fixed notation for exponents -4 to 15 with ".0" on whole numbers, else 1e+16 style.
++// ostream's default (6 significant digits) wrote 0.0 as 0 and 1234567.89 as 1.23457e+06.
++static std::string float_to_json(double v) {
++    if (std::isnan(v)) {
++        return "NaN";
++    }
++    if (std::isinf(v)) {
++        return v > 0 ? "Infinity" : "-Infinity";
++    }
++    char buf[64];
++    const auto res = std::to_chars(buf, buf + sizeof(buf), v, std::chars_format::scientific);
++    const std::string sci(buf, res.ptr);  // [-]d[.ddd]e(+|-)dd
++    const size_t e_pos = sci.find('e');
++    const bool neg = sci[0] == '-';
++    std::string digits;
++    for (size_t i = neg ? 1 : 0; i < e_pos; i++) {
++        if (sci[i] != '.') {
++            digits += sci[i];
++        }
++    }
++    const int exp = std::stoi(sci.substr(e_pos + 1));
++    std::string out = neg ? "-" : "";
++    if (exp >= -4 && exp < 16) {
++        if (exp < 0) {
++            out += "0." + std::string(-exp - 1, '0') + digits;
++        } else {
++            if (digits.size() <= (size_t) exp + 1) {
++                digits.append(exp + 1 - digits.size(), '0');
++            }
++            const std::string frac = digits.substr(exp + 1);
++            out += digits.substr(0, exp + 1) + "." + (frac.empty() ? "0" : frac);
++        }
++    } else {
++        out += digits.substr(0, 1) + (digits.size() > 1 ? "." + digits.substr(1) : "");
++        out += (exp < 0 ? "e-" : "e+") + std::string(std::abs(exp) < 10 ? "0" : "") + std::to_string(std::abs(exp));
++    }
++    return out;
++}
++
+ static void value_to_json_internal(std::ostringstream & oss, const value & val, int curr_lvl, int indent, const std::string_view item_sep, const std::string_view key_sep) {
+     auto indent_str = [indent, curr_lvl]() -> std::string {
+         return (indent > 0) ? std::string(curr_lvl * indent, ' ') : "";
+@@ -1534,7 +1576,7 @@ static void value_to_json_internal(std::ostringstream & oss, const value & val,
+     } else if (is_val<value_int>(val)) {
+         oss << val->as_int();
+     } else if (is_val<value_float>(val)) {
+-        oss << val->as_float();
++        oss << float_to_json(val->as_float());
+     } else if (is_val<value_string>(val)) {
+         oss << "\"";
+         for (char c : val->as_string().str()) {
+diff --git a/common/log.cpp b/common/log.cpp
+index 25f12684e7a7d67382e8b1e760f895b796124549..51b3d28fd8305d5657296de3e9a0c2dd0222437a 100644
+--- a/common/log.cpp
++++ b/common/log.cpp
+@@ -204,6 +204,10 @@ private:
+     size_t head;
+     size_t tail;
+ 
++#if defined(__PROSPERO__)
++    size_t dropped = 0; // entries refused since the writer last caught up
++#endif
++
+     bool print_entry(const common_log_entry & e) const {
+         if (e.is_end) return true;
+ 
+@@ -239,8 +243,19 @@ public:
+     void add(enum ggml_log_level level, const char * fmt, va_list args) {
+         std::unique_lock<std::mutex> lock(mtx);
+ 
++#if defined(__PROSPERO__)
++        // PS5LM: never wait for the writer. It prints every line to stdout and
++        // to --log-file, and when that stalls a full queue froze the server
++        // thread mid-print_timings (/slots and /metrics hung, /health stayed
++        // 200). Drop the line and count it; the writer reports the count.
++        if (running && is_full()) {
++            dropped++;
++            return;
++        }
++#else
+         // block if the queue is full
+         cv_full.wait(lock, [this]() { return !running || !is_full(); });
++#endif
+ 
+         if (!running) {
+             // discard messages while the worker thread is paused
+@@ -306,8 +321,16 @@ public:
+ 
+         std::unique_lock<std::mutex> lock(mtx);
+ 
++#if defined(__PROSPERO__)
++        // PS5LM: drop instead of waiting, as in add()
++        if (running && is_full()) {
++            dropped++;
++            return;
++        }
++#else
+         // block if the queue is full
+         cv_full.wait(lock, [this]() { return !running || !is_full(); });
++#endif
+ 
+         if (!running) {
+             // discard messages while the worker thread is paused
+@@ -358,6 +381,23 @@ public:
+                 head = next_head;
+                 cv_full.notify_all();
+ 
++#if defined(__PROSPERO__)
++                // PS5LM: one line for everything add() dropped, once there is
++                // room for it. The loop prints it on the next pass.
++                if (dropped > 0 && !is_full()) {
++                    auto & entry = queue[tail];
++                    snprintf(entry.msg.data(), entry.msg.size(), "%zu log lines dropped, the log writer fell behind\n", dropped);
++                    entry.is_end    = false;
++                    entry.level     = GGML_LOG_LEVEL_WARN;
++                    entry.prefix    = prefix;
++                    entry.jsonl     = common_log_jsonl;
++                    entry.is_json   = false;
++                    entry.timestamp = timestamps ? t_us() - t_start : 0;
++                    tail = (tail + 1) % queue.size();
++                    dropped = 0;
++                }
++#endif
++
+                 if (stop) {
+                     break;
+                 }
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 5428d5164e5052a1a569434ef96049ef76ab7080..653c64c2845375d0fdcf535bd5cc3ca26f9e614d 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -2695,6 +2695,51 @@ static bool ggml_thread_apply_priority(int32_t prio) {
+     return true;
+ }
+ 
++#elif defined(__PROSPERO__)
++
++// PS5: Sony's thread calls stand in for the Linux ones. A payload may only run
++// on the CPUs in its affinity mask (0xea00 on firmware 13.60), shared with the
++// console's own services, so a mask outside it fails and priority is only ever
++// lowered. Sony priorities run 256 (first) to 767 (last); threads start at 700.
++int scePthreadSetaffinity(pthread_t thread, uint64_t mask);
++int scePthreadSetprio(pthread_t thread, int prio);
++
++static bool ggml_thread_apply_affinity(const bool * mask) {
++    uint64_t bits = 0;
++    for (int i = 0; i < 64 && i < GGML_MAX_N_THREADS; i++) {
++        if (mask[i]) {
++            bits |= 1ull << i;
++        }
++    }
++
++    const int err = scePthreadSetaffinity(pthread_self(), bits);
++    if (err != 0) {
++        fprintf(stderr, "warn: failed to set affinity mask 0x%llx : 0x%08x\n", (unsigned long long) bits, (unsigned) err);
++        return false;
++    }
++
++    return true;
++}
++
++static bool ggml_thread_apply_priority(int32_t prio) {
++    if (prio == GGML_SCHED_PRIO_NORMAL) {
++        return true;
++    }
++    if (prio != GGML_SCHED_PRIO_LOW) {
++        // Spinning workers above the system's own threads starve them.
++        fprintf(stderr, "warn: thread priority %d is not raised on the PS5\n", prio);
++        return false;
++    }
++
++    const int err = scePthreadSetprio(pthread_self(), 720);
++    if (err != 0) {
++        fprintf(stderr, "warn: failed to lower thread priority : 0x%08x\n", (unsigned) err);
++        return false;
++    }
++
++    return true;
++}
++
+ #else // unsupported platforms
+ 
+ static bool ggml_thread_apply_affinity(const bool * mask) {
+@@ -3296,9 +3341,11 @@ static void ggml_graph_compute_kickoff(struct ggml_threadpool * threadpool, int
+     if (threadpool->pause) {
+        // Update main thread prio and affinity to match the threadpool settings
+        ggml_thread_apply_priority(threadpool->prio);
++#if !defined(__PROSPERO__) // PS5: see ggml_threadpool_new_impl
+        if (ggml_thread_cpumask_is_valid(threadpool->workers[0].cpumask)) {
+            ggml_thread_apply_affinity(threadpool->workers[0].cpumask);
+        }
++#endif
+ 
+        // resume does cond broadcast
+        ggml_threadpool_resume_locked(threadpool);
+@@ -3375,9 +3422,14 @@ static struct ggml_threadpool * ggml_threadpool_new_impl(
+     if (!threadpool->pause) {
+         // Update main thread prio and affinity at the start, otherwise we'll do it in resume
+         ggml_thread_apply_priority(threadpool->prio);
++#if !defined(__PROSPERO__)
++        // PS5: the calling thread keeps the whole mask. Threads it starts later
++        // inherit its affinity, so pinning it to one CPU would pin them too
++        // (PS5SX2 hit this with a ticker thread, commit f9abb4a).
+         if (ggml_thread_cpumask_is_valid(threadpool->workers[0].cpumask)) {
+             ggml_thread_apply_affinity(threadpool->workers[0].cpumask);
+         }
++#endif
+     }
+ #endif // GGML_USE_OPENMP
+ 
+diff --git a/tools/server/CMakeLists.txt b/tools/server/CMakeLists.txt
+index 70b8d7da8eabe6891e26b72485f3818f2b9a310e..7da0f33757e042fa399d53725909b280a8d13bb6 100644
+--- a/tools/server/CMakeLists.txt
++++ b/tools/server/CMakeLists.txt
+@@ -25,6 +25,8 @@ add_library(${TARGET} STATIC
+     server-mcp.h
+     server-schema.cpp
+     server-schema.h
++    server-introspect.cpp
++    server-introspect.h
+ )
+ 
+ if (BUILD_SHARED_LIBS)
+diff --git a/tools/server/server-chat.cpp b/tools/server/server-chat.cpp
+index a3a4ea152fb392cfeed6e1b73cec17820d31113c..0dd4b6c335d692134c48ccfc36ea970e81d86f3f 100644
+--- a/tools/server/server-chat.cpp
++++ b/tools/server/server-chat.cpp
+@@ -543,6 +543,41 @@ json server_chat_convert_anthropic_to_oai(const json & body) {
+         }
+     }
+ 
++    // PS5LM: some clients (Claude Code) send system messages inside
++    // `messages`; templates such as Qwen's refuse a system message that is not
++    // first. Fold every later one into the leading system message.
++    {
++        json merged = json::array();
++        std::string extra;
++        for (const auto & m : oai_messages) {
++            const std::string r = json_value(m, "role", std::string());
++            if ((r == "system" || r == "developer") && !merged.empty()) {
++                const json & c = m.contains("content") ? m.at("content") : json();
++                if (c.is_string()) {
++                    extra += "\n\n" + c.get<std::string>();
++                } else if (c.is_array()) {
++                    for (const auto & part : c) {
++                        extra += "\n\n" + json_value(part, "text", std::string());
++                    }
++                }
++                continue;
++            }
++            merged.push_back(m);
++        }
++        if (!extra.empty()) {
++            if (!merged.empty() && json_value(merged[0], "role", std::string()) == "system" && merged[0].at("content").is_string()) {
++                merged[0]["content"] = merged[0].at("content").get<std::string>() + extra;
++            } else {
++                json front = json::array();
++                front.push_back({ { "role", "system" }, { "content", extra.substr(2) } });
++                for (auto & m : merged) {
++                    front.push_back(std::move(m));
++                }
++                merged = std::move(front);
++            }
++        }
++        oai_messages = std::move(merged);
++    }
+     oai_body["messages"] = oai_messages;
+ 
+     // Convert tools
+diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
+index c32c0d1a5aa7b09e0afe4655a305c6d73f8e27d7..74576490640ba96d8b592b1ff8c82a091a2e19a7 100644
+--- a/tools/server/server-common.cpp
++++ b/tools/server/server-common.cpp
+@@ -1272,7 +1272,9 @@ json oaicompat_chat_params_parse(
+     json & body, /* openai api json semantics */
+     const server_chat_params & opt,
+     std::vector<raw_buffer> & out_files,
+-    common_chat_session & out_session)
++    common_chat_session & out_session,
++    bool override_prefill_assistant,
++    bool prefill_assistant_override)
+ {
+     json llama_params;
+ 
+@@ -1371,7 +1373,8 @@ json oaicompat_chat_params_parse(
+     inputs.continue_final_message = body.contains("continue_final_message") ?
+         common_chat_continuation_parse(body.at("continue_final_message")) :
+         COMMON_CHAT_CONTINUATION_NONE;
+-    if (inputs.continue_final_message == COMMON_CHAT_CONTINUATION_NONE && opt.prefill_assistant
++    const bool prefill_assistant = override_prefill_assistant ? prefill_assistant_override : opt.prefill_assistant;
++    if (inputs.continue_final_message == COMMON_CHAT_CONTINUATION_NONE && prefill_assistant
+         && !inputs.messages.empty() && inputs.messages.back().role == "assistant") {
+         if (inputs.messages.size() >= 2 && inputs.messages[inputs.messages.size() - 2].role == "assistant") {
+             throw std::invalid_argument("Cannot have 2 or more assistant messages at the end of the list.");
+diff --git a/tools/server/server-common.h b/tools/server/server-common.h
+index 5bd2ed57ab8948c2d9384d139634f61b315890ce..8027f7d5d03b13c4f21efe3e4fda612f34ae78e5 100644
+--- a/tools/server/server-common.h
++++ b/tools/server/server-common.h
+@@ -359,7 +359,9 @@ json oaicompat_chat_params_parse(
+     json & body, /* openai api json semantics */
+     const server_chat_params & opt,
+     std::vector<raw_buffer> & out_files,
+-    common_chat_session & out_session);
++    common_chat_session & out_session,
++    bool override_prefill_assistant = false,
++    bool prefill_assistant_override = false);
+ 
+ // used by /embeddings endpoint, content has the same format as a chat message content array
+ server_tokens tokenize_oai_content_array(
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index 60c563345399d01ac6774c432ec036308605f827..8b1d1968e780f444c04ccf918818cecd9cd0d553 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -27,6 +27,11 @@
+ #include <random>
+ #include <utility>
+ #include <fstream>
++#include <iterator>
++#include <array>
++#include <chrono>
++#include <optional>
++#include <unordered_map>
+ 
+ // fix problem with std::min and std::max
+ #if defined(_WIN32)
+@@ -242,6 +247,61 @@ struct server_batch {
+     }
+ };
+ 
++
++
++// PS5LM: portable SHA-256 hex helper (lowercase 64-char). No external deps.
++static std::string sha256_hex(const std::string & input) {
++    static const uint32_t K[64] = {
++        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
++        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
++        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
++        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
++        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
++        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
++        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
++        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
++    };
++    uint32_t H[8] = {0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
++    std::string msg = input;
++    uint64_t bitlen = (uint64_t)input.size() * 8;
++    msg += (char)0x80;
++    while ((msg.size() % 64) != 56) msg += (char)0;
++    for (int i = 7; i >= 0; --i) msg += (char)((bitlen >> (i*8)) & 0xFF);
++    auto rotr = [](uint32_t x, uint32_t n) { return (x >> n) | (x << (32 - n)); };
++    for (size_t i = 0; i < msg.size(); i += 64) {
++        uint32_t w[64];
++        for (int j = 0; j < 16; ++j) {
++            w[j] = ((uint8_t)msg[i+j*4] << 24) | ((uint8_t)msg[i+j*4+1] << 16) | ((uint8_t)msg[i+j*4+2] << 8) | (uint8_t)msg[i+j*4+3];
++        }
++        for (int j = 16; j < 64; ++j) {
++            uint32_t s0 = rotr(w[j-15],7) ^ rotr(w[j-15],18) ^ (w[j-15] >> 3);
++            uint32_t s1 = rotr(w[j-2],17) ^ rotr(w[j-2],19) ^ (w[j-2] >> 10);
++            w[j] = w[j-16] + s0 + w[j-7] + s1;
++        }
++        uint32_t a=H[0],b=H[1],c=H[2],d=H[3],e=H[4],f=H[5],g=H[6],h=H[7];
++        for (int j = 0; j < 64; ++j) {
++            uint32_t S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
++            uint32_t ch = (e & f) ^ (~e & g);
++            uint32_t t1 = h + S1 + ch + K[j] + w[j];
++            uint32_t S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
++            uint32_t maj = (a & b) ^ (a & c) ^ (b & c);
++            uint32_t t2 = S0 + maj;
++            h=g; g=f; f=e; e=d+t1; d=c; c=b; b=a; a=t1+t2;
++        }
++        H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;
++    }
++    static const char hex[] = "0123456789abcdef";
++    std::string out; out.reserve(64);
++    for (int i = 0; i < 8; ++i) for (int j = 28; j >= 0; j -= 4) out += hex[(H[i] >> j) & 0xF];
++    return out;
++}
++
++struct stateful_generation_evidence {
++    int64_t baseline_token_count = 0;
++    std::string output_sha256;
++    bool captured = false;
++};
++
+ struct server_slot {
+     int id;
+ 
+@@ -292,6 +352,13 @@ struct server_slot {
+ 
+     std::vector<completion_token_output> generated_token_probs;
+ 
++    // PS5LM fork: introspection results for the current task
++    server_introspect_result introspect;
++    int32_t                  introspect_n_full = 0;
++    int32_t                  introspect_n_gen  = 0;
++    int64_t                  introspect_n_bytes = 0;
++    std::vector<int64_t>     introspect_iv_modified;
++
+     bool has_next_token = true;
+     bool has_new_line   = false;
+     bool truncated      = false;
+@@ -370,6 +437,7 @@ struct server_slot {
+ 
+     std::function<void(int /* id_slot */)>   callback_on_release;
+     std::function<void(const server_slot &)> callback_on_reset; // called before reset()
++    stateful_generation_evidence evidence;
+ 
+     // this is for printing timings with slot progress, not part of metrics
+     int64_t t_print_last = 0;
+@@ -378,6 +446,7 @@ struct server_slot {
+     void reset() {
+         SLT_DBG(*this, "%s", "\n");
+ 
++        evidence = {};
+         spec_is_replay = false;
+ 
+         last_nl_pos    = 0;
+@@ -397,6 +466,13 @@ struct server_slot {
+         generated_token_probs.clear();
+         json_schema = json();
+ 
++        // PS5LM fork: introspection state belongs to the task that just ended
++        introspect = {};
++        introspect_n_full = 0;
++        introspect_n_gen  = 0;
++        introspect_n_bytes = 0;
++        introspect_iv_modified.clear();
++
+         task_prev = std::move(task);
+         task.reset();
+ 
+@@ -937,6 +1013,69 @@ static bool add_mtmd_chunk(const server_slot & slot, const mtmd_input_chunk * ch
+ // server_context_impl (private implementation)
+ //
+ 
++// PS5LM Stage 1 (Gate C): server-issued capability replacing the
++// client-supplied _ps5lm_stateful_session boolean.
++struct server_stateful_capability {
++    std::string token;
++    std::string inference_session_id;
++    std::string chat_id;
++    std::string server_instance_id;
++    std::chrono::steady_clock::time_point issued_at;
++};
++
++struct stateful_operation_record {
++    std::string request_id;
++    std::string request_body_sha256;
++    std::string manifest_hash;
++    std::string chat_id;
++    std::string stream_id;
++    std::string operation;
++    std::string status;
++    std::string server_instance_id;
++    std::string model_runtime_id;
++    std::string inference_session_id;
++    std::string generation_id;
++    int64_t base_revision = 0;
++    std::optional<int64_t> result_revision;
++    std::optional<uint64_t> output_utf8_bytes;
++    std::optional<std::string> output_sha256;
++    std::string terminal_kind;
++    bool stop_string_full_match = false;
++    bool partial_stop_suppression = false;
++    bool output_truncated = false;
++    bool length_limit = false;
++    bool context_limit = false;
++    bool indentation_termination = false;
++    bool time_termination = false;
++    bool cancellation = false;
++    bool error = false;
++    bool uncertain_termination = false;
++    bool boundary_complete = false;
++    bool server_commit_eligible = false;
++    bool commit_eligible = false;
++    std::string commit_state = "not_eligible";
++};
++
++struct stateful_cancellation_record {
++    std::string cancel_id;
++    std::string request_id;
++    std::string generation_id;
++    std::string server_instance_id;
++    std::string status;
++    std::optional<bool> slot_idle;
++};
++
++struct stateful_reset_record {
++    std::string reset_id;
++    std::string server_instance_id;
++    std::string status;
++    std::string resident_context_state;
++    bool slot_idle = false;
++    bool erase_completed = false;
++    std::string old_inference_session_id;
++    std::optional<std::string> new_inference_session_id;
++};
++
+ struct server_context_impl {
+     friend struct server_context;
+ 
+@@ -953,9 +1092,38 @@ public:
+ 
+     server_decision_context decision;
+ 
++    // PS5LM fork: introspection (interpretability)
++    bool is_introspect_enabled() const { return introspect_enabled; }
++
+     server_queue    queue_tasks;
+     server_response queue_results;
+ 
++    // Slot 0 is reserved while the in-memory stateful conversation is active.
++    bool stateful_session_active = false;
++    std::string stateful_manifest_hash;
++
++    // PS5LM Stage 1 (Gate C): capability state
++    mutable std::mutex mutex_capability;
++    std::optional<server_stateful_capability> active_capability;
++    std::string server_instance_id;
++
++    std::string generate_stateful_capability(const std::string & inference_session_id, const std::string & chat_id);
++    bool validate_stateful_capability(const std::string & token) const;
++    void clear_stateful_capability();
++    bool is_slot_0_processing() const { return !slots.empty() && slots[0].is_processing(); }
++    void finalize_generation_evidence(const server_slot & slot);
++
++    // PS5LM Stage 1: control ledgers
++    mutable std::mutex mutex_ledger;
++    mutable std::mutex mutex_commit;
++    int64_t committed_revision = 0;
++    bool reset_pending = false;
++    std::unordered_map<std::string, stateful_operation_record>    operations;
++    std::unordered_map<std::string, stateful_cancellation_record> cancellations;
++    std::unordered_map<std::string, stateful_reset_record>        resets;
++    static constexpr size_t MAX_OPERATIONS_PER_INSTANCE = 4096;
++    static constexpr size_t MAX_CONTROL_RECORDS         = 1024;
++
+     // note: chat_params must not be refreshed upon existing sleeping state
+     server_chat_params chat_params;
+ 
+@@ -1019,6 +1187,14 @@ private:
+     int slots_debug = 0;  // env: LLAMA_SERVER_SLOTS_DEBUG
+     int slots_n_diff = 0; // env: LLAMA_SERVER_SLOTS_N_DIFF
+ 
++    // PS5LM fork: introspection (interpretability), env: LLAMA_INTROSPECT
++    // the capture engine is armed per request and consulted by the graph-eval
++    // callback; when nothing is armed it is a no-op on the decode path
++    bool                       introspect_enabled = false;
++    server_introspect_capture  introspect_capture;
++    int32_t                    introspect_n_layer = 0;
++    int64_t                    introspect_max_bytes = 256ll << 20; // env: LLAMA_INTROSPECT_MAX_BYTES
++
+     int n_empty_consecutive = 0;
+ 
+     std::unique_ptr<server_prompt_cache> prompt_cache;
+@@ -1213,11 +1389,33 @@ private:
+             params_base.load_progress_callback_user_data = &load_progress_text;
+         }
+ 
++        // PS5LM fork: introspection (interpretability).
++        // Install the graph-eval callback that lets a request copy intermediate
++        // tensors out of the compute graph. It does nothing until a request arms
++        // it, so this does not change ordinary generation. The raw-logits half of
++        // the feature needs no callback at all: it reads the context's output
++        // buffer, which llama.cpp fills for every batch row that asks for it.
++        {
++            // Off unless asked for: LLAMA_INTROSPECT=1 in the environment, or
++            // the app's Developer setting, which sets it before the server starts.
++            const char * env = getenv("LLAMA_INTROSPECT");
++            introspect_enabled = env != nullptr && atoi(env) != 0;
++            const char * env_bytes = getenv("LLAMA_INTROSPECT_MAX_BYTES");
++            if (env_bytes != nullptr && atoll(env_bytes) > 0) {
++                introspect_max_bytes = atoll(env_bytes);
++            }
++            if (introspect_enabled) {
++                params_base.cb_eval           = server_introspect_cb;
++                params_base.cb_eval_user_data = &introspect_capture;
++            }
++            SRV_INF("introspection: %s (activation budget %" PRId64 " MiB)\n", introspect_enabled ?
++                    "enabled (POST /v1/introspect)" : "disabled (LLAMA_INTROSPECT=0)", introspect_max_bytes >> 20);
++        }
++
+         llama_init = common_init_from_params(params_base);
+ 
+         model_tgt = llama_init->model();
+         ctx_tgt   = llama_init->context();
+-
+         if (model_tgt == nullptr) {
+             SRV_ERR("failed to load model, '%s'\n", params_base.model.path.c_str());
+             return false;
+@@ -1230,6 +1428,13 @@ private:
+ 
+         vocab = llama_model_get_vocab(model_tgt);
+ 
++        // PS5LM fork: number of layers, for building activation tensor names
++        introspect_n_layer = llama_model_n_layer(model_tgt);
++        if (introspect_enabled) {
++            SRV_INF("introspection: model has %d layers, vocab %d\n",
++                    introspect_n_layer, llama_vocab_n_tokens(vocab));
++        }
++
+         try {
+             decision.init(model_tgt);
+         } catch (const std::exception & e) {
+@@ -1445,6 +1650,7 @@ private:
+             };
+ 
+             slot.callback_on_reset = [this](const server_slot & slot) {
++                finalize_generation_evidence(slot);
+                 // flush the generated token stats before reset()
+                 if (slot.stats.n_gen > 0) {
+                     metrics_on_prediction(slot);
+@@ -1527,6 +1733,21 @@ private:
+         // propagate new defaults back to caller
+         params = params_base;
+ 
++        // PS5LM diagnostic: enumerate EOG tokens once per model load
++        {
++            SRV_INF("%s", "[STATE:EOG-ENUM] Enumerating EOG tokens for this vocab...\n");
++            const int _nv = llama_vocab_n_tokens(vocab);
++            int _eog = 0;
++            for (int _i = 0; _i < _nv; ++_i) {
++                if (llama_vocab_is_eog(vocab, (llama_token)_i)) {
++                    std::string _piece = common_token_to_piece(ctx_tgt, (llama_token)_i, true);
++                    SRV_INF("[STATE:EOG-ENUM] token_id=%d piece=%s\n", _i, _piece.c_str());
++                    _eog++;
++                }
++            }
++            SRV_INF("[STATE:EOG-ENUM] total=%d of %d\n", _eog, _nv);
++        }
++
+         if (!is_resume) {
+             return init();
+         }
+@@ -1655,6 +1876,19 @@ private:
+             }
+         }
+ 
++        // PS5LM Stage 1 (Gate C): generate a per-process server instance ID.
++        {
++            std::random_device rd;
++            static const char hex[] = "0123456789abcdef";
++            server_instance_id.clear();
++            server_instance_id.reserve(32);
++            for (int i = 0; i < 16; ++i) {
++                uint8_t b = static_cast<uint8_t>(rd());
++                server_instance_id.push_back(hex[b >> 4]);
++                server_instance_id.push_back(hex[b & 0x0F]);
++            }
++        }
++
+         return true;
+     }
+ 
+@@ -2094,6 +2328,9 @@ private:
+         }
+ 
+         if (llama_vocab_is_eog(vocab, result.tok)) {
++            SRV_INF("[STATE:STOP] EOG token_id=%d piece=%s\n",
++                    (int) result.tok,
++                    common_token_to_piece(slot.ctx_tgt, result.tok, true).c_str());
+             slot.stop           = STOP_TYPE_EOS;
+             slot.has_next_token = false;
+ 
+@@ -2231,6 +2468,9 @@ private:
+     }
+ 
+     void send_final_response(server_slot & slot) {
++        if (slot.task && slot.task->stateful_session && !slot.evidence.captured) {
++            finalize_generation_evidence(slot);
++        }
+         auto res = std::make_unique<server_task_result_cmpl_final>();
+ 
+         res->id      = slot.task->id;
+@@ -2290,6 +2530,27 @@ private:
+ 
+         res->generation_params = slot.task->params; // copy the parameters
+ 
++        // PS5LM fork: the raw logits / activations this request asked for
++        if (!slot.task->params.introspect.interventions.empty()) {
++            json ivs = json::array();
++            int64_t total = 0;
++            for (size_t k = 0; k < slot.task->params.introspect.interventions.size(); ++k) {
++                const auto & iv = slot.task->params.introspect.interventions[k];
++                json e = iv.to_json();
++                const int64_t applied = k < slot.introspect_iv_modified.size() ? slot.introspect_iv_modified[k] : 0;
++                e["modified"] = applied;
++                total += applied;
++                ivs.push_back(e);
++            }
++            slot.introspect.interventions = ivs;
++            if (total > 0) {
++                // the KV cache now holds intervened activations: do not let a later
++                // request reuse this prefix
++                slot.prompt_clear();
++            }
++        }
++        res->introspect = slot.introspect.to_json();
++
+         queue_results.send(std::move(res));
+     }
+ 
+@@ -2741,6 +3002,14 @@ private:
+             case SERVER_TASK_TYPE_RERANK:
+             case SERVER_TASK_TYPE_DECISION:
+                 {
++                    if (stateful_session_active && !task.stateful_session) {
++                        send_error(task, "A stateful conversation is active in slot 0; use /v1/stateful/chat/completions or POST /v1/stateful/reset before using the ordinary completion endpoints", ERROR_TYPE_INVALID_REQUEST);
++                        break;
++                    }
++                    if (task.stateful_session) {
++                        stateful_session_active = true;
++                    }
++
+                     // special case: if input is provided via CLI, tokenize it first
+                     // otherwise, no need to tokenize as it's already done inside the HTTP thread
+                     if (task.cli) {
+@@ -2751,6 +3020,106 @@ private:
+ 
+                     const int id_task = task.id;
+ 
++                    // Stateful chat pins one live conversation to one slot. Wait for
++                    // that slot to become idle before touching its token sequence, then
++                    // append only the new turn tokens to the retained sequence. This
++                    // preserves the existing KV cache and avoids replaying old messages
++                    // through the model.
++                    if (task.stateful_clear_prompt || task.stateful_append_prompt) {
++                        server_slot * stateful_slot = get_slot_by_id(task.id_slot);
++                        if (stateful_slot == nullptr) {
++                            send_error(task, "Invalid slot for stateful chat", ERROR_TYPE_INVALID_REQUEST);
++                            break;
++                        }
++                        if (stateful_slot->is_processing()) {
++                            SRV_INF("stateful slot %d is busy, defer task id_task = %d\n", stateful_slot->id, task.id);
++                            queue_tasks.defer(std::move(task));
++                            break;
++                        }
++
++                        if (task.stateful_clear_prompt) {
++                            stateful_slot->prompt_clear();
++                            task.stateful_clear_prompt = false;
++                        }
++
++                    if (task.stateful_append_prompt) {
++                        // Errata 02: prefix verification.
++                        if (stateful_slot->prompt.tokens.empty()) {
++                            send_error(task, "No active stateful context; call /v1/stateful/reset and start a new turn", ERROR_TYPE_INVALID_REQUEST);
++                            break;
++                        }
++                        const size_t retained = stateful_slot->prompt.tokens.size();
++                        const size_t rendered = task.tokens.size();
++                        const int64_t _t0 = ggml_time_us();
++                        const size_t n_past   = stateful_slot->prompt.tokens.get_common_prefix(task.tokens);
++                        const int64_t _t1 = ggml_time_us();
++                        const double prefix_ms = (_t1 - _t0) / 1000.0;
++                        const std::string & cur_mh = task.stateful_manifest_hash;
++                        const std::string & st_mh  = stateful_manifest_hash;
++                        const bool mh_match = (cur_mh == st_mh);
++                        SRV_INF("[STATE:TOKENS] retained=%zu rendered=%zu new=%zu n_past=%zu prefix_ms=%.3f manifest_hash=%s manifest_matches=%s\n",
++                            retained, rendered,
++                            rendered > n_past ? rendered - n_past : 0,
++                            n_past, prefix_ms,
++                            cur_mh.empty() ? "-" : cur_mh.substr(0, 16).c_str(),
++                            mh_match ? "true" : "false");
++                        // Errata 02 diag: KV-HEAD
++                        SRV_INF("[STATE:KV-HEAD] size=%zu head=[%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld]\n",
++                            retained,
++                            (long long)(retained > 0 ? stateful_slot->prompt.tokens[0] : -1),
++                            (long long)(retained > 1 ? stateful_slot->prompt.tokens[1] : -1),
++                            (long long)(retained > 2 ? stateful_slot->prompt.tokens[2] : -1),
++                            (long long)(retained > 3 ? stateful_slot->prompt.tokens[3] : -1),
++                            (long long)(retained > 4 ? stateful_slot->prompt.tokens[4] : -1),
++                            (long long)(retained > 5 ? stateful_slot->prompt.tokens[5] : -1),
++                            (long long)(retained > 6 ? stateful_slot->prompt.tokens[6] : -1),
++                            (long long)(retained > 7 ? stateful_slot->prompt.tokens[7] : -1));
++                        // Errata 02 diag: DIVERGE
++                        SRV_INF("[STATE:DIVERGE] retained_head=[%lld,%lld,%lld,%lld] rendered_head=[%lld,%lld,%lld,%lld]\n",
++                            (long long)(retained > 0 ? stateful_slot->prompt.tokens[0] : -1),
++                            (long long)(retained > 1 ? stateful_slot->prompt.tokens[1] : -1),
++                            (long long)(retained > 2 ? stateful_slot->prompt.tokens[2] : -1),
++                            (long long)(retained > 3 ? stateful_slot->prompt.tokens[3] : -1),
++                            (long long)(rendered > 0 ? task.tokens[0] : -1),
++                            (long long)(rendered > 1 ? task.tokens[1] : -1),
++                            (long long)(rendered > 2 ? task.tokens[2] : -1),
++                            (long long)(rendered > 3 ? task.tokens[3] : -1));
++                        if (n_past != retained) {
++                            // Errata 02 diag: exact divergence point
++                            {
++                                size_t _m = n_past;
++                                long long _ri = (_m < retained) ? (long long)stateful_slot->prompt.tokens[_m] : -1;
++                                long long _ai = (_m < rendered) ? (long long)task.tokens[_m] : -1;
++                                SRV_INF("[STATE:PREFIX-MISMATCH] matched=%zu retained_at_m=%lld rendered_at_m=%lld\n",
++                                        _m, _ri, _ai);
++                            }
++                            send_error(task,
++                                string_format("prefix_mismatch: retained=%zu n_past=%zu. Reconstructed history required.", retained, n_past),
++                                ERROR_TYPE_INVALID_REQUEST);
++                            break;
++                        }
++                        if (rendered <= n_past) {
++                            send_error(task,
++                                "empty_append: rendered prompt contains no new tokens beyond retained KV",
++                                ERROR_TYPE_INVALID_REQUEST);
++                            break;
++                        }
++                        task.stateful_append_prompt = false;
++                        task.params.cache_prompt = true;
++                    }
++                    }
++
++                    if (task.stateful_session) {
++                        if (task.params.n_predict <= 0) task.params.n_predict = 2048;
++                        const size_t safety = 512;
++                        const size_t projected = task.tokens.size() + (size_t)task.params.n_predict + safety;
++                        const size_t cap = (size_t)n_ctx_slot();
++                        if (projected > cap) {
++                            send_error(task, string_format("context_capacity_exceeded: prompt(%zu) + max_tokens(%d) + safety(%zu) > slot_ctx(%zu)",
++                                task.tokens.size(), task.params.n_predict, safety, cap), ERROR_TYPE_INVALID_REQUEST);
++                            break;
++                        }
++                    }
+                     server_slot * slot = get_available_slot(task);
+ 
+                     //
+@@ -2962,6 +3331,10 @@ private:
+                         send_error(task, "Invalid slot ID", ERROR_TYPE_INVALID_REQUEST);
+                         break;
+                     }
++                    if (stateful_session_active && !task.stateful_reset) {
++                        send_error(task, "A stateful conversation is active; use POST /v1/stateful/reset to clear its KV cache", ERROR_TYPE_INVALID_REQUEST);
++                        break;
++                    }
+                     if (slot->is_processing()) {
+                         // if requested slot is unavailable, we defer this task for processing later
+                         SRV_DBG("requested slot is unavailable, defer task, id_task = %d\n", task.id);
+@@ -3030,6 +3403,10 @@ private:
+                         send_error(task, "Invalid slot ID", ERROR_TYPE_INVALID_REQUEST);
+                         break;
+                     }
++                    if (stateful_session_active && !task.stateful_reset) {
++                        send_error(task, "A stateful conversation is active; use POST /v1/stateful/reset to clear its KV cache", ERROR_TYPE_INVALID_REQUEST);
++                        break;
++                    }
+                     if (slot->is_processing()) {
+                         // if requested slot is unavailable, we defer this task for processing later
+                         SRV_DBG("requested slot is unavailable, defer task, id_task = %d\n", task.id);
+@@ -3041,6 +3418,10 @@ private:
+                     const size_t n_erased = slot->prompt.tokens.size();
+ 
+                     slot->prompt_clear();
++                    if (id_slot == 0 && task.stateful_reset) {
++                        stateful_session_active = false;
++                        clear_stateful_capability();
++                    }
+ 
+                     auto res = std::make_unique<server_task_result_slot_erase>();
+                     res->id       = task.id;
+@@ -3231,13 +3612,35 @@ private:
+         int32_t off_next = 0;
+         int32_t n_batch = llama_n_batch(ctx_tgt);
+         for (int32_t off = 0; off < batch.size(); off = off_next) {
+-            const int32_t n_tokens = std::min(n_batch, batch.size() - off);
++            // PS5LM fork: an all-positions introspection request renders one token at a
++            // time, so that every position is the newest row of its own graph
++            const int32_t introspect_step = introspect_prepare_step();
++            int32_t n_batch_use = n_batch;
++            if (introspect_step > 0) {
++                n_batch_use = std::min(n_batch, introspect_step);
++            }
++            const int32_t n_tokens = std::min(n_batch_use, batch.size() - off);
++            // PS5LM fork: the capture maps a tensor row back to the token's sequence
++            // position with this. The batch offset is not that position: a generated
++            // token decodes at offset 0, and a reused prefix shifts the prompt rows.
++            introspect_capture.row_pos.clear();
++            for (int32_t i = off; i < off + n_tokens; ++i) {
++                introspect_capture.row_pos.push_back(batch.tokens[i].pos[0]);
++            }
+             try {
+                 scoped_timer t(t_decode, n_decode);
+                 // TODO @ngxson : maybe handle n_batch == 1 here instead of inside decode()
+ 
+                 batch.render(off, n_tokens);
+-                bool ok = decode(n_batch, off);
++                bool ok = decode(n_batch_use, off);
++                if (n_batch_use != n_batch) {
++                    // decode() can shrink its batch size on failure: keep this loop in step
++                    n_batch = n_batch_use;
++                }
++                // PS5LM fork: harvest before post_decode(), which may release the slot
++                if (ok) {
++                    introspect_harvest(off, n_tokens);
++                }
+ #ifdef DEBUG_TIMINGS
+                 llama_synchronize(ctx_tgt);
+ #endif
+@@ -3274,6 +3677,13 @@ private:
+         // TODO: simplify and improve
+         iterate(slots, [&](server_slot & slot) {
+             if (slot.state == SLOT_STATE_GENERATING && slot.prompt.n_tokens() + 1 >= slot.n_ctx) {
++                if (slot.task && slot.task->stateful_session) {
++                    // Stateful chat must never silently evict earlier conversation
++                    // tokens. Preserve the full slot and stop this turn at capacity.
++                    send_error(slot, "Stateful conversation reached the model context limit; the live context was preserved. Reset the stateful session or restart the server to continue.", ERROR_TYPE_SERVER);
++                    slot.release();
++                    return;
++                }
+                 if (!params_base.ctx_shift) {
+                     // this check is redundant (for good)
+                     // we should never get here, because generation should already stopped in process_token()
+@@ -3978,13 +4388,21 @@ private:
+                             break;
+                         }
+ 
++                        // PS5LM fork: an introspection request may want the logits and
++                        // activations of every prompt position, and llama.cpp computes the
++                        // last layer's output only for rows that ask for it - so a
++                        // position-specific intervention needs the flag on every row too
++                        const bool introspect_all =
++                            slot.task->params.introspect.enabled &&
++                            slot.task->params.introspect.step_tokens() > 0;
++
+                         // embedding requires all tokens in the batch to be output;
+                         // MTP also wants logits at every prompt position so the
+                         // streaming hook can mirror t_h_nextn into ctx_dft.
+                         add_ok &= batch.add(slot.id,
+                             cur_tok,
+                             /* pos       = */ slot.prompt.tokens.pos_next(),
+-                            /* output    = */ slot.need_embd(),
++                            /* output    = */ slot.need_embd() || introspect_all,
+                             /* is_prompt = */ true);
+                         if (!slot.task->decision.order.empty()) {
+                             batch.set_decision_order(batch.size() - 1, slot.task->decision.order[slot.prompt.n_tokens()]);
+@@ -4286,6 +4704,159 @@ private:
+         return true;
+     }
+ 
++    // PS5LM fork: introspection (interpretability) -------------------------------
++
++    // Arms the graph-eval capture for the chunk that is about to be decoded and
++    // returns the render step: an all-positions request renders one token at a
++    // time, so that every position is the newest row of its own graph (and of the
++    // context's output buffer).
++    int32_t introspect_prepare_step() {
++        const server_slot * islot = nullptr;
++        if (introspect_enabled && batch.slot_batched != nullptr && batch.slot_batched->task != nullptr) {
++            const auto & p = batch.slot_batched->task->params.introspect;
++            if (p.enabled && p.any()) {
++                islot = batch.slot_batched;
++            }
++        }
++        if (islot == nullptr) {
++            introspect_capture.armed = false;
++            return 0;
++        }
++        introspect_capture.clear();
++        introspect_capture.row   = -1; // the newest token of the chunk
++        introspect_capture.armed = islot->task->params.introspect.want_activations() ||
++                                   islot->task->params.introspect.want_interventions();
++        if (introspect_capture.armed) {
++            introspect_capture.build_names(islot->task->params.introspect, introspect_n_layer);
++        }
++        return islot->task->params.introspect.step_tokens();
++    }
++
++    // Collects the logits of the rows that just decoded and the activations the
++    // graph-eval callback copied out of the graph. Runs on the main loop thread,
++    // between decode() and post_decode(), so the slot is still alive.
++    void introspect_harvest(int32_t off, int32_t n_tokens) {
++        if (!introspect_enabled) {
++            return;
++        }
++        // the capture engine keeps the newest row, i.e. the one this position belongs to
++        const int32_t act_index = off + n_tokens - 1;
++
++        const int32_t n_vocab = llama_vocab_n_tokens(vocab);
++
++        for (auto & slot : slots) {
++            if (slot.task == nullptr || !slot.task->params.introspect.enabled) {
++                continue;
++            }
++            const auto & p = slot.task->params.introspect;
++
++            if (slot.introspect.positions.is_null()) {
++                slot.introspect.positions = json::array();
++            }
++
++            // meta and the request's own tokenization, once per task: positions
++            // index into this list
++            if (slot.introspect.meta.is_null()) {
++                json toks = json::array();
++                for (size_t i = 0; i < slot.task->tokens.size(); ++i) {
++                    toks.push_back(json {
++                        {"index", (int) i},
++                        {"id",    slot.task->tokens[i]},
++                        {"piece", common_token_to_piece(vocab, slot.task->tokens[i], true)},
++                    });
++                }
++                slot.introspect.inputs = toks;
++                slot.introspect.meta   = json {
++                    {"model",       model_name},
++                    {"build",       llama_build_info()},
++                    {"n_vocab",     n_vocab},
++                    {"n_layer",     introspect_n_layer},
++                    {"n_ctx",       slot.n_ctx},
++                    {"n_tokens",    (int) slot.task->tokens.size()},
++                    {"n_prompt",    (int) slot.task->tokens.size()},
++                    {"request",     server_introspect_params_to_json(p)},
++                };
++            }
++
++            for (int32_t j = 0; j < n_tokens; ++j) {
++                const int32_t i = off + j;
++                const auto & bt = batch.tokens[i];
++                if (bt.id_slot != slot.id || !bt.output) {
++                    continue; // another slot's row, or a row nobody asked for
++                }
++                const bool generated = !bt.is_prompt;
++                if (generated && !p.capture_generated) {
++                    continue;
++                }
++                // the row's position is its index in the request's token list: prompt
++                // rows keep their prompt index even when a cached prefix is reused, and
++                // generated tokens continue past the prompt
++                const int32_t index = (int32_t) bt.pos[0];
++                if (!generated && !p.wants_position(index, (int32_t) slot.task->tokens.size())) {
++                    continue;
++                }
++
++                json e = json::object();
++                e["index"]     = index;
++                e["id"]        = bt.token;
++                e["piece"]     = common_token_to_piece(vocab, bt.token, true);
++                e["generated"] = generated;
++                if (generated) {
++                    e["step"] = slot.introspect_n_gen;
++                }
++
++                if (p.want_logits) {
++                    const float * logits = llama_get_logits_ith(ctx_tgt, j);
++                    if (logits != nullptr) {
++                        const bool allow_full = slot.introspect_n_full < p.max_full_rows;
++                        json lj;
++                        server_introspect_logits(logits, n_vocab, vocab, p, allow_full, lj);
++                        if (p.full && allow_full) {
++                            slot.introspect_n_full++;
++                        }
++                        e["logits"] = lj;
++                    }
++                }
++
++                if (p.want_activations() && i == act_index && !introspect_capture.data.empty()) {
++                    // bound the response: a wide activation request over a long prompt
++                    // would otherwise be gigabytes of base64
++                    size_t need = 0;
++                    for (const auto & kv : introspect_capture.data) {
++                        need += kv.second.data.size() * sizeof(float);
++                    }
++                    if (slot.introspect_n_bytes + (int64_t) need > introspect_max_bytes) {
++                        slot.introspect.truncated = true;
++                    } else {
++                        json act = json::object();
++                        for (const auto & kv : introspect_capture.data) {
++                            act[kv.first] = kv.second.to_json();
++                        }
++                        e["activations"] = act;
++                        slot.introspect_n_bytes += (int64_t) need;
++                    }
++                }
++
++                slot.introspect.positions.push_back(e);
++                if (generated) {
++                    slot.introspect_n_gen++;
++                }
++            }
++
++            // PS5LM fork: interventions are counted across the whole request
++            if (!introspect_capture.ivs.empty()) {
++                if (slot.introspect_iv_modified.size() != introspect_capture.ivs.size()) {
++                    slot.introspect_iv_modified.assign(introspect_capture.ivs.size(), 0);
++                }
++                for (size_t k = 0; k < introspect_capture.ivs.size(); ++k) {
++                    slot.introspect_iv_modified[k] += introspect_capture.ivs[k].modified;
++                }
++            }
++        }
++
++        introspect_capture.clear();
++    }
++
+     void post_decode(int32_t n_batch_tokens, int32_t off) {
+         // for checking if a given batch index is inside the current sub-batch
+         auto is_inside_view = [&](int32_t idx) {
+@@ -4347,6 +4918,7 @@ private:
+ 
+                 // prompt evaluated for next-token prediction
+                 slot.state = SLOT_STATE_GENERATING;
++                slot.evidence.baseline_token_count = slot.prompt.n_tokens();
+ 
+                 if (slot.can_speculate()) {
+                     common_speculative_begin(spec.get(), slot.id, slot.prompt.tokens.get_text_tokens());
+@@ -4675,6 +5247,95 @@ private:
+     }
+ };
+ 
++// PS5LM Stage 1 (Gate C): server-issued capability implementation.
++std::string server_context_impl::generate_stateful_capability(
++        const std::string & inference_session_id, const std::string & chat_id) {
++    std::lock_guard<std::mutex> lock(mutex_capability);
++    std::array<uint8_t, 32> nonce{};
++    std::random_device rd;
++    for (auto & b : nonce) b = static_cast<uint8_t>(rd());
++    static const char hex[] = "0123456789abcdef";
++    std::string token;
++    token.reserve(nonce.size() * 2);
++    for (uint8_t b : nonce) {
++        token.push_back(hex[b >> 4]);
++        token.push_back(hex[b & 0x0F]);
++    }
++    active_capability = server_stateful_capability{
++        token, inference_session_id, chat_id, server_instance_id,
++        std::chrono::steady_clock::now()
++    };
++    return token;
++}
++
++bool server_context_impl::validate_stateful_capability(const std::string & token) const {
++    std::lock_guard<std::mutex> lock(mutex_capability);
++    if (!active_capability.has_value()) return false;
++    if (active_capability->server_instance_id != server_instance_id) return false;
++    const std::string & expected = active_capability->token;
++    if (expected.size() != token.size()) return false;
++    unsigned char diff = 0;
++    for (size_t i = 0; i < expected.size(); ++i) {
++        diff |= static_cast<unsigned char>(expected[i] ^ token[i]);
++    }
++    return diff == 0;
++}
++
++void server_context_impl::clear_stateful_capability() {
++    std::lock_guard<std::mutex> lock(mutex_capability);
++    active_capability.reset();
++}
++
++
++void server_context_impl::finalize_generation_evidence(const server_slot & slot) {
++    if (slot.evidence.captured) return;
++    if (!slot.task) { SRV_INF("%s", "[STATE:FINALIZE] skip: no task\n"); return; }
++    if (!slot.task->stateful_session) { SRV_INF("%s", "[STATE:FINALIZE] skip: not stateful\n"); return; }
++    if (slot.task->stateful_request_id.empty()) {
++        SRV_INF("%s", "[STATE:FINALIZE] ERROR: stateful task but no request_id!\n");
++        return;
++    }
++    SRV_INF("[STATE:FINALIZE] req_id=%s, slot_state=%d, text_len=%zu\n",
++            slot.task->stateful_request_id.c_str(), (int)slot.state, slot.generated.text.size());
++    std::lock_guard<std::mutex> lock(mutex_ledger);
++    auto it = operations.find(slot.task->stateful_request_id);
++    if (it != operations.end()) {
++        auto & op = it->second;
++        op.output_sha256 = sha256_hex(slot.generated.text);
++        op.output_utf8_bytes = slot.generated.text.size();
++        if (slot.task && !slot.task->params.oaicompat_cmpl_id.empty()) {
++            op.generation_id = slot.task->params.oaicompat_cmpl_id;
++        }
++        op.boundary_complete = true;
++        {
++            // PS5LM: evidence logging — capture what the model actually produced
++            SRV_INF("[STATE:FINALIZE] text_len=%zu preview=%.80s\n",
++                    slot.generated.text.size(), slot.generated.text.c_str());
++
++            std::string tk = "uncertain";
++            switch (slot.stop) {
++                case STOP_TYPE_EOS:   tk = "natural_eog";   break;
++                case STOP_TYPE_WORD:  tk = "stop_string";   break;
++                case STOP_TYPE_LIMIT: tk = slot.truncated ? "context_limit" : "length_limit"; break;
++                default:              tk = "uncertain";     break;
++            }
++            // PS5LM: empty-output guard — V0.3 requires nonempty content-token sequence
++            if (slot.generated.text.empty()) {
++                tk = "empty_output";
++            }
++            op.terminal_kind = tk;
++            op.server_commit_eligible = (tk == "natural_eog" && !slot.truncated && !slot.generated.text.empty());
++        }
++        op.commit_state = op.server_commit_eligible ? "awaiting_ack" : "not_eligible";
++        op.status = "completed";
++        SRV_INF("[STATE:FINALIZE] SUCCESS: status=completed, ledger_size=%zu\n", operations.size());
++    } else {
++        SRV_INF("[STATE:FINALIZE] ERROR: op not found in ledger (req_id=%s, ledger_size=%zu)\n",
++                slot.task->stateful_request_id.c_str(), operations.size());
++    }
++    const_cast<server_slot&>(slot).evidence.captured = true;
++}
++
+ //
+ // server_context (public API)
+ //
+@@ -4818,8 +5479,10 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
+         // process prompt
+         std::vector<server_tokens> inputs;
+ 
+-        if (res_type != TASK_RESPONSE_TYPE_NONE && ctx_server.mctx != nullptr) {
+-            // This is the case used by OAI compatible chat path with MTMD. TODO It can be moved to the path below.
++        if (res_type != TASK_RESPONSE_TYPE_NONE && ctx_server.mctx != nullptr && prompt.is_string()) {
++            // This is the case used by OAI compatible chat path with MTMD. Stateful
++            // continuation prompts may instead be arrays of already-tokenized suffix
++            // tokens; those must not be routed through the string-only MTMD path.
+             inputs.push_back(process_mtmd_prompt(ctx_server.mctx, prompt.get<std::string>(), files, ctx_server.init_opt));
+         } else {
+             // Everything else, including multimodal completions.
+@@ -4842,7 +5505,44 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
+ 
+             task.apply_chat_session(chat_session);
+ 
++            // PS5LM fork: introspection (interpretability).
++            // A request may ask for the raw logits of the positions it names and/or
++            // for the activations of the layers it names.
++            if (!task.params.introspect_json.is_null()) {
++                task.params.introspect = server_introspect_params_from_json(task.params.introspect_json);
++            }
++            if (task.params.introspect.enabled) {
++                if (!ctx_server.is_introspect_enabled()) {
++                    throw std::runtime_error("introspection is disabled on this server (start it without LLAMA_INTROSPECT=0)");
++                }
++                // one complete evaluation, no streaming: the caller wants the data, not a chat
++                task.params.stream = false;
++                task.params.verbose = true;
++                task.params.sampling.n_probs = 0;
++                // backend sampling records only the sampled candidates, which would
++                // hide the rest of the vocabulary from llama_get_logits_ith
++                task.params.sampling.backend_sampling = false;
++                if (task.params.introspect.all_positions) {
++                    // every position has to be evaluated in this request
++                    task.params.cache_prompt = false;
++                }
++                if (!task.params.introspect.interventions.empty()) {
++                    // a reused prefix never runs the graph, so an intervention would
++                    // touch only the uncached suffix: every position must be evaluated
++                    task.params.cache_prompt = false;
++                }
++            }
++
+             task.id_slot = json_value(data, "id_slot", -1);
++            task.stateful_append_prompt = json_value(data, "_ps5lm_stateful_append_prompt", false);
++            task.stateful_clear_prompt  = json_value(data, "_ps5lm_stateful_clear_prompt", false);
++            {
++                const std::string cap = json_value(data, "_ps5lm_stateful_capability", std::string());
++                task.stateful_session = ctx_server.validate_stateful_capability(cap);
++            }
++            task.stateful_end_tokens = json_value(data, "_ps5lm_stateful_end_tokens", llama_tokens());
++            task.stateful_manifest_hash = json_value(data, "_ps5lm_stateful_manifest_hash", std::string());
++            task.stateful_request_id = json_value(data, "_ps5lm_stateful_request_id", std::string());
+             sse_ping_interval = task.params.sse_ping_interval;
+ 
+             // OAI-compat
+@@ -5174,6 +5874,336 @@ json server_routes::get_model_info() const {
+     return get_res_model_info(*meta);
+ }
+ 
++static std::string stateful_message_text(const json & content) {
++    if (content.is_string()) {
++        return content.get<std::string>();
++    }
++    if (content.is_null()) {
++        return std::string();
++    }
++    if (content.is_array()) {
++        std::string text;
++        for (const auto & part : content) {
++            if (json_value(part, "type", std::string()) != "text" ||
++                !part.contains("text") || !part.at("text").is_string()) {
++                throw std::invalid_argument("Stateful chat currently supports text-only user turns; use /v1/chat/completions for multimodal turns");
++            }
++            text += part.at("text").get<std::string>();
++        }
++        return text;
++    }
++    throw std::invalid_argument("Stateful chat user content must be a string or an array of text parts");
++}
++
++std::unique_ptr<server_res_generator> server_routes::handle_stateful_chat_completions(const server_http_req & req) {
++    auto error_res = create_response();
++    if (ctx_server.reset_pending) {
++        error_res->error(format_error_response("reset in progress", ERROR_TYPE_INVALID_REQUEST));
++        return error_res;
++    }
++    std::unique_lock<std::mutex> stateful_lock(mutex_stateful);
++
++    bool starting = false;
++    try {
++        if (ctx_server.reset_pending) {
++            throw std::invalid_argument("reset_pending");
++        }
++        json body = json::parse(req.body);
++        if (!body.contains("messages") || !body.at("messages").is_array() || body.at("messages").empty()) {
++            throw std::invalid_argument("'messages' must be a non-empty array");
++        }
++        // V0.3 §7.2: stream:true is required on the stateful endpoint.
++        if (json_value(body, "stream", false) != true) {
++            throw std::invalid_argument("stateful requires stream:true");
++        }
++        if (json_value(body, "n", 1) != 1) {
++            throw std::invalid_argument("Stateful chat supports one completion per request (n=1)");
++        }
++        if (body.contains("tools") && body.at("tools").is_array() && !body.at("tools").empty()) {
++            throw std::invalid_argument("Stateful chat does not yet support tool calling");
++        }
++        if (json_value(body, "tool_choice", std::string("auto")) != "auto") {
++            throw std::invalid_argument("Stateful chat does not yet support tool_choice");
++        }
++
++        bool is_init_request = false;
++        if (body.contains("stateful") && body["stateful"].is_object() && body["stateful"].contains("operation") && body["stateful"]["operation"] == "initialize") {
++            is_init_request = true;
++        }
++        if (!body["messages"].empty() && body["messages"].back().contains("role") && body["messages"].back()["role"] == "system") {
++            is_init_request = true;
++        }
++        
++        if (is_init_request) {
++            starting = true;
++            if (stateful_chat_started) {
++                if (ctx_server.is_slot_0_processing()) {
++                    throw std::runtime_error("Cannot initialize: a generation is currently active in slot 0. Complete or cancel it first.");
++                }
++                SRV_INF("%s", "[STATE:FORCE_INIT] old_state=active new_state=idle reason=stuck_session\n");
++                stateful_chat_started = false;
++            }
++        } else {
++            starting = !stateful_chat_started;
++        }
++        std::vector<raw_buffer> files;
++        common_chat_session session;
++        json data;
++
++        if (starting) {
++            // The initial request may carry a full starting prompt (system message,
++            // imported history, etc.). It is evaluated once and pins the session to
++            // slot 0; a clear happens in server_context after that slot is idle.
++            body["add_generation_prompt"] = true;
++            if (body.contains("ps5lm_stateful") && body["ps5lm_stateful"].is_object() &&
++                body["ps5lm_stateful"].contains("context_manifest")) {
++                ctx_server.stateful_manifest_hash = sha256_hex(
++                    safe_json_to_str(body["ps5lm_stateful"]["context_manifest"]));
++            } else {
++                ctx_server.stateful_manifest_hash.clear();
++            }
++            data = oaicompat_chat_params_parse(
++                ctx_server.vocab,
++                body,
++                meta->chat_params,
++                files,
++                session);
++            data["id_slot"] = 0;
++            data["cache_prompt"] = true;
++            data["_ps5lm_stateful_clear_prompt"] = true;
++            if (data.contains("prompt") && data["prompt"].is_string()) {
++                const std::string & _p = data["prompt"].get<std::string>();
++                const size_t _s = _p.size() > 300 ? _p.size() - 300 : 0;
++                SRV_INF("[STATE:PROMPT] INIT len=%zu tail=%.300s\n", _p.size(), _p.c_str() + _s);
++            }
++            // Errata 02 diag: INIT-RENDER
++            {
++                size_t _plen = 0, _tlen = 0;
++                long long _h0=-1,_h1=-1,_h2=-1,_h3=-1;
++                if (data.contains("prompt") && data["prompt"].is_string()) {
++                    const std::string & _p = data["prompt"].get<std::string>();
++                    _plen = _p.size();
++                    if (_plen > 0) {
++                        auto _ids = tokenize_mixed(ctx_server.vocab, json(_p), false, true);
++                        if (_ids.size() > 0) _h0 = (long long)_ids[0];
++                        if (_ids.size() > 1) _h1 = (long long)_ids[1];
++                        if (_ids.size() > 2) _h2 = (long long)_ids[2];
++                        if (_ids.size() > 3) _h3 = (long long)_ids[3];
++                    }
++                }
++                if (data.contains("tokens") && data["tokens"].is_array()) _tlen = data["tokens"].size();
++                SRV_INF("[STATE:INIT-RENDER] prompt_len=%zu tokens_len=%zu head=[%lld,%lld,%lld,%lld]\n",
++                        _plen, _tlen, _h0, _h1, _h2, _h3);
++            }
++            // Errata 02 diag: INIT-DISPATCH source
++            {
++                std::string _src = "unknown";
++                size_t _l = 0;
++                if (data.contains("prompt") && data["prompt"].is_string()) {
++                    _l = data["prompt"].get<std::string>().size();
++                    if (_l > 0) _src = "prompt";
++                }
++                if (_l == 0 && data.contains("tokens") && data["tokens"].is_array()) {
++                    _l = data["tokens"].size();
++                    _src = "tokens";
++                }
++                SRV_INF("[STATE:INIT-DISPATCH] source=%s len=%zu\n", _src.c_str(), _l);
++            }
++        } else {
++            // Errata 02: full-render + prefix-diff append.
++            const json & messages = body.at("messages");
++            if (!messages.is_array() || messages.empty()) {
++                throw std::invalid_argument("append requires non-empty messages[] array (full conversation)");
++            }
++            const json & last_message = messages.back();
++            if (json_value(last_message, "role", std::string()) != "user") {
++                throw std::invalid_argument("Stateful append requires the newest message to have role 'user'");
++            }
++            body["add_generation_prompt"] = true;
++            body.erase("continue_final_message");
++            data = oaicompat_chat_params_parse(
++                ctx_server.vocab, body, meta->chat_params, files, session);
++            data["id_slot"] = 0;
++            data["cache_prompt"] = true;
++            data["_ps5lm_stateful_append_prompt"] = true;
++            if (data.contains("prompt") && data["prompt"].is_string()) {
++                const std::string & _p = data["prompt"].get<std::string>();
++                const size_t _s = _p.size() > 200 ? _p.size() - 200 : 0;
++                SRV_INF("[STATE:PROMPT] APPEND_RENDER len=%zu tail=%.200s\n",
++                        _p.size(), _p.c_str() + _s);
++            }
++            // Errata 02 diag: APPEND-RENDER
++            {
++                size_t _plen = 0, _tlen = 0;
++                long long _h0=-1,_h1=-1,_h2=-1,_h3=-1;
++                if (data.contains("prompt") && data["prompt"].is_string()) {
++                    const std::string & _p = data["prompt"].get<std::string>();
++                    _plen = _p.size();
++                    if (_plen > 0) {
++                        auto _ids = tokenize_mixed(ctx_server.vocab, json(_p), false, true);
++                        if (_ids.size() > 0) _h0 = (long long)_ids[0];
++                        if (_ids.size() > 1) _h1 = (long long)_ids[1];
++                        if (_ids.size() > 2) _h2 = (long long)_ids[2];
++                        if (_ids.size() > 3) _h3 = (long long)_ids[3];
++                    }
++                }
++                if (data.contains("tokens") && data["tokens"].is_array()) _tlen = data["tokens"].size();
++                SRV_INF("[STATE:APPEND-RENDER] prompt_len=%zu tokens_len=%zu head=[%lld,%lld,%lld,%lld]\n",
++                        _plen, _tlen, _h0, _h1, _h2, _h3);
++            }
++            if (body.contains("ps5lm_stateful") && body["ps5lm_stateful"].is_object() &&
++                body["ps5lm_stateful"].contains("context_manifest")) {
++                data["_ps5lm_stateful_manifest_hash"] = sha256_hex(
++                    safe_json_to_str(body["ps5lm_stateful"]["context_manifest"]));
++            } else {
++                data["_ps5lm_stateful_manifest_hash"] = std::string();
++            }
++        }
++
++        // PS5LM Stage 1 (Gate C): issue/validate capability.
++        std::string capability_token;
++        if (starting) {
++            std::random_device rd;
++            static const char hex[] = "0123456789abcdef";
++            std::string inference_session_id;
++            inference_session_id.reserve(32);
++            for (int i = 0; i < 16; ++i) {
++                uint8_t b = static_cast<uint8_t>(rd());
++                inference_session_id.push_back(hex[b >> 4]);
++                inference_session_id.push_back(hex[b & 0x0F]);
++            }
++            std::string chat_id;
++            const json* st_ptr = nullptr;
++        if (body.contains("ps5lm_stateful") && body["ps5lm_stateful"].is_object()) st_ptr = &body["ps5lm_stateful"];
++        else if (body.contains("stateful") && body["stateful"].is_object()) st_ptr = &body["stateful"];
++        if (st_ptr != nullptr) {
++            const auto& st = *st_ptr;
++                                if (st.contains("chat_id") && st["chat_id"].is_string()) chat_id = st["chat_id"].get<std::string>();
++            }
++            if (chat_id.empty()) chat_id = json_value(body, "chat_id", std::string());
++            capability_token = ctx_server.generate_stateful_capability(inference_session_id, chat_id);
++        } else {
++            std::string presented;
++            // HTTP header names are case-insensitive per RFC 7230.
++            // Different clients normalize case differently (curl preserves, urllib capitalizes).
++            auto it = req.headers.end();
++            for (auto cur = req.headers.begin(); cur != req.headers.end(); ++cur) {
++                std::string k = cur->first;
++                std::transform(k.begin(), k.end(), k.begin(), [](unsigned char c){ return std::tolower(c); });
++                if (k == "x-ps5lm-capability") { it = cur; break; }
++            }
++            if (it != req.headers.end()) presented = it->second;
++            if (!ctx_server.validate_stateful_capability(presented)) {
++                throw std::invalid_argument("stateful capability missing or invalid");
++            }
++            capability_token = presented;
++        }
++        data["_ps5lm_stateful_capability"] = capability_token;
++
++        // Stateful session is always a single, fixed slot. Do not permit a client
++        // option to disable the cache or route this request into a different slot.
++        data["id_slot"] = 0;
++        data["cache_prompt"] = true;
++        // Never let llama-server's normal context-shift policy discard older
++        // conversation tokens. When the fixed context is full, fail rather than
++        // silently forgetting the beginning of this live session.
++        data["n_keep"] = -1;
++
++        std::string request_id;
++        std::string op_chat_id;
++        const json* st_ptr = nullptr;
++        if (body.contains("ps5lm_stateful") && body["ps5lm_stateful"].is_object()) st_ptr = &body["ps5lm_stateful"];
++        else if (body.contains("stateful") && body["stateful"].is_object()) st_ptr = &body["stateful"];
++        if (st_ptr != nullptr) {
++            const auto& st = *st_ptr;
++                        if (st.contains("request_id") && st["request_id"].is_string()) request_id = st["request_id"].get<std::string>();
++            else if (st.contains("requestId") && st["requestId"].is_string()) request_id = st["requestId"].get<std::string>();
++            
++            if (st.contains("chat_id") && st["chat_id"].is_string()) op_chat_id = st["chat_id"].get<std::string>();
++            else if (st.contains("chatId") && st["chatId"].is_string()) op_chat_id = st["chatId"].get<std::string>();
++        }
++        if (request_id.empty()) request_id = json_value(body, "request_id", std::string());
++        if (request_id.empty()) request_id = json_value(body, "requestId", std::string());
++        SRV_INF("[STATE:ADMIT] req_id=%s, chat_id=%s, starting=%d\n", request_id.c_str(), op_chat_id.c_str(), starting);
++        if (!request_id.empty()) {
++            std::lock_guard<std::mutex> lock(ctx_server.mutex_ledger);
++            auto& op = ctx_server.operations[request_id];
++            op.request_id = request_id;
++            op.chat_id = op_chat_id;
++            op.operation = starting ? "initialize" : "append";
++            op.status = "pending";
++            op.base_revision = ctx_server.committed_revision;
++            SRV_INF("[STATE:ADMIT] INSERTED operation record, ledger_size=%zu\n", ctx_server.operations.size());
++        } else {
++            SRV_INF("%s", "[STATE:ADMIT] WARNING: request_id empty, no operation record inserted\n");
++        }
++        data["_ps5lm_stateful_request_id"] = request_id;
++
++        auto response = handle_completions_impl(
++            req,
++            SERVER_TASK_TYPE_COMPLETION,
++            data,
++            files,
++            TASK_RESPONSE_TYPE_OAI_CHAT,
++            session);
++
++        if (response->status == 200) {
++            stateful_chat_started = true;
++            if (starting && !capability_token.empty()) {
++                response->headers["X-PS5LM-Capability"] = capability_token;
++            }
++        } else if (starting) {
++            stateful_chat_started = false;
++        }
++        return response;
++    } catch (const std::exception & e) {
++        error_res->error(format_error_response(e.what(), ERROR_TYPE_INVALID_REQUEST));
++        return error_res;
++    }
++}
++
++std::unique_ptr<server_res_generator> server_routes::handle_stateful_reset(const server_http_req & req) {
++    std::string reset_id;
++    try {
++        json b = json::parse(req.body);
++        if (b.contains("reset_id") && b["reset_id"].is_string()) reset_id = b["reset_id"].get<std::string>();
++        else if (b.contains("resetId") && b["resetId"].is_string()) reset_id = b["resetId"].get<std::string>();
++    } catch (...) {}
++
++    std::lock_guard<std::mutex> lock_stateful(mutex_stateful);
++    std::lock_guard<std::mutex> lock_commit(ctx_server.mutex_commit);
++
++    if (!reset_id.empty()) {
++        std::lock_guard<std::mutex> lock_ledger(ctx_server.mutex_ledger);
++        auto& rr = ctx_server.resets[reset_id];
++        rr.reset_id = reset_id;
++        rr.server_instance_id = ctx_server.server_instance_id;
++        rr.status = "pending";
++        rr.resident_context_state = "reset_pending";
++    }
++
++    ctx_server.reset_pending = true;
++    stateful_chat_started = false;
++    ctx_server.committed_revision = 0;
++    auto res = handle_slots_erase(req, 0, true);
++    ctx_server.reset_pending = false;
++
++    if (!reset_id.empty()) {
++        std::lock_guard<std::mutex> lock_ledger(ctx_server.mutex_ledger);
++        auto it = ctx_server.resets.find(reset_id);
++        if (it != ctx_server.resets.end()) {
++            it->second.status = "completed";
++            it->second.slot_idle = true;
++            it->second.erase_completed = true;
++            it->second.resident_context_state = "idle";
++        }
++    }
++
++    res->status = 202;
++    res->data = safe_json_to_str({{"reset_id", reset_id.empty() ? std::string("reset-unknown") : reset_id}, {"status", "pending"}});
++    return res;
++}
++
+ void server_routes::init_routes() {
+     // IMPORTANT: all lambda functions must start with create_response()
+     // this is to ensure that the server_res_generator can handle sleeping case correctly
+@@ -5474,6 +6504,14 @@ void server_routes::init_routes() {
+             session);
+     };
+ 
++    this->post_stateful_chat_completions = [this](const server_http_req & req) {
++        return handle_stateful_chat_completions(req);
++    };
++
++    this->post_stateful_reset = [this](const server_http_req & req) {
++        return handle_stateful_reset(req);
++    };
++
+     this->post_chat_completions_tok = [this](const server_http_req & req) {
+         return handle_count_tokens(req, TASK_RESPONSE_TYPE_OAI_CHAT);
+     };
+@@ -5690,6 +6728,49 @@ void server_routes::init_routes() {
+         return handle_embeddings_impl(req, TASK_RESPONSE_TYPE_OAI_EMBD);
+     };
+ 
++    // PS5LM fork: introspection (interpretability).
++    // Same task as /completion, but the request must carry an "introspect" field,
++    // the answer is never streamed, and the response gains an "introspection"
++    // object with the raw logits and/or the layer activations that were requested.
++    this->post_introspect = [this](const server_http_req & req) {
++        auto res = create_response();
++        if (!ctx_server.is_introspect_enabled()) {
++            res->error(format_error_response(
++                "introspection is disabled on this server (start it without LLAMA_INTROSPECT=0)",
++                ERROR_TYPE_NOT_SUPPORTED));
++            return res;
++        }
++
++        json body = json::parse(req.body);
++        if (!body.is_object() || body.count("introspect") == 0 || body.at("introspect").is_null()) {
++            res->error(format_error_response(
++                "this endpoint needs an \"introspect\" field; see docs/INTROSPECTION.md",
++                ERROR_TYPE_INVALID_REQUEST));
++            return res;
++        }
++
++        // "messages" is welcome too: render the model's own chat template through the
++        // same code path as /v1/chat/completions, so the prompt that gets probed is
++        // exactly the prompt the model would be asked
++        json data = body;
++        if (body.count("messages") > 0 && !body.at("messages").is_null()) {
++            const json introspect_field = body.at("introspect");
++            common_chat_session session;
++            std::vector<raw_buffer> files;
++            json parsed = oaicompat_chat_params_parse(ctx_server.vocab, body, meta->chat_params, files, session);
++            parsed["introspect"] = introspect_field;
++            data = std::move(parsed);
++        }
++
++        std::vector<raw_buffer> files; // dummy
++        return handle_completions_impl(
++            req,
++            SERVER_TASK_TYPE_COMPLETION,
++            data,
++            files,
++            TASK_RESPONSE_TYPE_NONE);
++    };
++
+     this->post_rerank = [this](const server_http_req & req) {
+         auto res = create_response();
+         if (!params.embedding || params.pooling_type != LLAMA_POOLING_TYPE_RANK) {
+@@ -5917,6 +6998,198 @@ void server_routes::init_routes() {
+         res->ok(result->to_json());
+         return res;
+     };
++
++    // PS5LM Stage 1 (control lookups) ---------------------------------------
++
++
++    this->post_stateful_ack = [this](const server_http_req & req) {
++        auto res = create_response();
++        std::lock_guard<std::mutex> lock_commit(ctx_server.mutex_commit);
++
++        json ack_body;
++        try { ack_body = json::parse(req.body); } catch (...) { ack_body = json::object(); }
++        std::string request_id;
++        if (ack_body.contains("request_id") && ack_body["request_id"].is_string()) request_id = ack_body["request_id"];
++        else if (ack_body.contains("requestId") && ack_body["requestId"].is_string()) request_id = ack_body["requestId"];
++        std::string client_digest;
++        if (ack_body.contains("raw_output_sha256") && ack_body["raw_output_sha256"].is_string()) client_digest = ack_body["raw_output_sha256"];
++
++        std::lock_guard<std::mutex> lock_ledger(ctx_server.mutex_ledger);
++
++        if (request_id.empty()) {
++            res->status = 400;
++            res->data = safe_json_to_str({{"error", {{"code", 400}, {"message", "missing request_id"}, {"type", "invalid_request_error"}}}});
++            return res;
++        }
++
++        auto it = ctx_server.operations.find(request_id);
++        if (it == ctx_server.operations.end()) {
++            res->status = 404;
++            res->data = safe_json_to_str({{"error", {{"code", 404}, {"message", "operation_not_found"}, {"type", "not_found_error"}}}});
++            return res;
++        }
++        auto & op = it->second;
++
++        if (op.commit_state == "committed") {
++            res->ok({
++                {"commit_state", "committed"},
++                {"status", "committed"},
++                {"result_revision", op.result_revision.value_or(0)}
++            });
++            return res;
++        }
++
++        if (!op.server_commit_eligible || !op.boundary_complete) {
++            res->status = 409;
++            res->data = safe_json_to_str({{"error", {{"code", 409}, {"message", "ack_not_eligible"}, {"type", "conflict_error"}}}});
++            return res;
++        }
++        if (op.commit_state != "awaiting_ack") {
++            res->status = 409;
++            res->data = safe_json_to_str({{"error", {{"code", 409}, {"message", "state_conflict"}, {"type", "conflict_error"}}}});
++            return res;
++        }
++        if (op.output_sha256.has_value() && !client_digest.empty() && op.output_sha256.value() != client_digest) {
++            res->status = 409;
++            res->data = safe_json_to_str({{"error", {{"code", 409}, {"message", "output_digest_mismatch"}, {"type", "conflict_error"}}}});
++            return res;
++        }
++
++        int64_t new_revision = ctx_server.committed_revision + 1;
++        op.commit_state = "committed";
++        op.commit_eligible = true;
++        op.result_revision = new_revision;
++        ctx_server.committed_revision = new_revision;
++
++        res->ok({
++            {"commit_state", "committed"},
++            {"status", "committed"},
++            {"result_revision", new_revision}
++        });
++        return res;
++    };
++    this->post_stateful_cancel = [this](const server_http_req &) {
++        auto res = create_response();
++        res->status = 202;
++        res->data = safe_json_to_str({{"status", "cancelling"}});
++        return res;
++    };
++
++    this->get_stateful_info = [this](const server_http_req &) {
++        auto res = create_response();
++        const std::string model_runtime_id = std::string(meta->build_info) + ":" + meta->model_name;
++        json info = {
++            {"protocol_version", "0.3"},
++            {"server_instance_id", ctx_server.server_instance_id},
++            {"model_name", meta->model_name},
++            {"model_runtime_id", model_runtime_id},
++            {"resident_context", {
++                {"state", ctx_server.reset_pending ? "reset_pending" : (ctx_server.stateful_session_active ? (ctx_server.is_slot_0_processing() ? "generating" : "ready") : "idle")},
++                {"chat_id", nullptr},
++                {"inference_session_id", nullptr},
++                {"committed_revision", ctx_server.committed_revision},
++                {"resident_prompt_tokens", nullptr}
++            }},
++            {"capacity", {
++                {"context_tokens", meta->slot_n_ctx},
++                {"max_output_tokens", std::min<int64_t>(params.n_predict > 0 ? params.n_predict : 4096, meta->slot_n_ctx / 2)},
++                {"safety_margin_tokens", nullptr},
++                {"available_prompt_tokens", nullptr}
++            }},
++            {"limits", {
++                {"max_request_body_bytes", server_http_context::STATEFUL_PAYLOAD_MAX_BYTES},
++                {"replay_buffer_bytes_per_stream", 4194304},
++                {"replay_memory_bytes_global", 8388608},
++                {"completed_stream_ttl_seconds", 300},
++                {"max_operations_per_instance", server_context_impl::MAX_OPERATIONS_PER_INSTANCE},
++                {"max_control_records", server_context_impl::MAX_CONTROL_RECORDS}
++            }}
++        };
++        res->ok(info);
++        return res;
++    };
++
++    this->get_stateful_operation = [this](const server_http_req & req) {
++        auto res = create_response();
++        const std::string request_id = req.get_param("request_id");
++        std::lock_guard<std::mutex> lock(ctx_server.mutex_ledger);
++        auto it = ctx_server.operations.find(request_id);
++        if (it == ctx_server.operations.end()) {
++            res->error(format_error_response("operation_not_found", ERROR_TYPE_NOT_FOUND));
++            return res;
++        }
++        const auto & op = it->second;
++        json out = {
++            {"request_id", op.request_id},
++            {"request_body_sha256", op.request_body_sha256},
++            {"chat_id", op.chat_id},
++            {"stream_id", op.stream_id},
++            {"operation", op.operation},
++            {"status", op.status},
++            {"server_instance_id", op.server_instance_id},
++            {"model_runtime_id", op.model_runtime_id},
++            {"inference_session_id", op.inference_session_id},
++            {"generation_id", op.generation_id},
++            {"base_revision", op.base_revision},
++            {"result_revision", op.result_revision.has_value() ? json(op.result_revision.value()) : json(nullptr)},
++            {"output", op.output_utf8_bytes.has_value() ? json{
++                {"utf8_bytes", op.output_utf8_bytes.value()},
++                {"sha256", op.output_sha256.value()}
++            } : json(nullptr)},
++            {"terminal_kind", op.terminal_kind},
++            {"boundary_complete", op.boundary_complete},
++            {"server_commit_eligible", op.server_commit_eligible},
++            {"commit_eligible", op.commit_eligible},
++            {"commit_state", op.commit_state}
++        };
++        res->ok(out);
++        return res;
++    };
++
++    this->get_stateful_cancellation = [this](const server_http_req & req) {
++        auto res = create_response();
++        const std::string cancel_id = req.get_param("cancel_id");
++        std::lock_guard<std::mutex> lock(ctx_server.mutex_ledger);
++        auto it = ctx_server.cancellations.find(cancel_id);
++        if (it == ctx_server.cancellations.end()) {
++            res->error(format_error_response("cancellation_not_found", ERROR_TYPE_NOT_FOUND));
++            return res;
++        }
++        const auto & c = it->second;
++        res->ok({
++            {"cancel_id", c.cancel_id},
++            {"request_id", c.request_id},
++            {"generation_id", c.generation_id},
++            {"server_instance_id", c.server_instance_id},
++            {"status", c.status},
++            {"slot_idle", c.slot_idle.has_value() ? json(c.slot_idle.value()) : json(nullptr)}
++        });
++        return res;
++    };
++
++    this->get_stateful_reset = [this](const server_http_req & req) {
++        auto res = create_response();
++        const std::string reset_id = req.get_param("reset_id");
++        std::lock_guard<std::mutex> lock(ctx_server.mutex_ledger);
++        auto it = ctx_server.resets.find(reset_id);
++        if (it == ctx_server.resets.end()) {
++            res->error(format_error_response("reset_not_found", ERROR_TYPE_NOT_FOUND));
++            return res;
++        }
++        const auto & r = it->second;
++        res->ok({
++            {"reset_id", r.reset_id},
++            {"server_instance_id", r.server_instance_id},
++            {"status", r.status},
++            {"resident_context_state", r.resident_context_state},
++            {"slot_idle", r.slot_idle},
++            {"erase_completed", r.erase_completed},
++            {"old_inference_session_id", r.old_inference_session_id},
++            {"new_inference_session_id", r.new_inference_session_id.has_value()
++                ? json(r.new_inference_session_id.value()) : json(nullptr)}
++        });
++        return res;
++    };
+ }
+ 
+ std::unique_ptr<server_res_generator> server_routes::handle_slots_save(const server_http_req & req, int id_slot) {
+@@ -5992,20 +7265,22 @@ std::unique_ptr<server_res_generator> server_routes::handle_slots_restore(const
+     return res;
+ }
+ 
+-std::unique_ptr<server_res_generator> server_routes::handle_slots_erase(const server_http_req & req, int id_slot) {
++std::unique_ptr<server_res_generator> server_routes::handle_slots_erase(const server_http_req & req, int id_slot, bool stateful_reset) {
+     auto res = create_response();
+     auto & rd = res->rd;
+     {
+         server_task task(SERVER_TASK_TYPE_SLOT_ERASE);
+         task.id = rd.get_new_id();
+         task.slot_action.id_slot = id_slot;
++        task.stateful_reset = stateful_reset;
+         rd.post_task(std::move(task));
+     }
+ 
+-    auto result = rd.next(req.should_stop);
++    std::function<bool()> stop_fn = stateful_reset ? std::function<bool()>([]{ return false; }) : req.should_stop;
++    auto result = rd.next(stop_fn);
+     if (!result) {
+         // connection was closed
+-        GGML_ASSERT(req.should_stop());
++        if (!stateful_reset) { GGML_ASSERT(req.should_stop()); }
+         return res;
+     }
+ 
+diff --git a/tools/server/server-context.h b/tools/server/server-context.h
+index ed23f7d4e6ce8f97972ac151d4b2245048fb97af..db93c351686f594b3ac8b04663bc6295a83323cc 100644
+--- a/tools/server/server-context.h
++++ b/tools/server/server-context.h
+@@ -139,6 +139,16 @@ struct server_routes {
+     server_http_context::handler_t post_completions;
+     server_http_context::handler_t post_completions_oai;
+     server_http_context::handler_t post_chat_completions;
++    // PS5LM stateful endpoint: append each new user turn to the live slot KV cache.
++    server_http_context::handler_t post_stateful_chat_completions;
++    server_http_context::handler_t post_stateful_reset;
++    server_http_context::handler_t post_stateful_ack;
++    server_http_context::handler_t post_stateful_cancel;
++    // PS5LM Stage 1 (control lookups)
++    server_http_context::handler_t get_stateful_info;
++    server_http_context::handler_t get_stateful_operation;
++    server_http_context::handler_t get_stateful_cancellation;
++    server_http_context::handler_t get_stateful_reset;
+     server_http_context::handler_t post_chat_completions_tok;
+     server_http_context::handler_t post_control;
+     server_http_context::handler_t post_responses_oai;
+@@ -154,6 +164,8 @@ struct server_routes {
+     server_http_context::handler_t post_embeddings_oai;
+     server_http_context::handler_t post_rerank;
+     server_http_context::handler_t post_systemone;
++    // PS5LM fork: raw logits and per-layer activations
++    server_http_context::handler_t post_introspect;
+     server_http_context::handler_t get_lora_adapters;
+     server_http_context::handler_t post_lora_adapters;
+ 
+@@ -161,6 +173,8 @@ struct server_routes {
+     json get_model_info() const;
+ 
+ private:
++    std::unique_ptr<server_res_generator> handle_stateful_chat_completions(const server_http_req & req);
++    std::unique_ptr<server_res_generator> handle_stateful_reset(const server_http_req & req);
+     std::unique_ptr<server_res_generator> handle_completions_impl(
+             const server_http_req & req,
+             server_task_type type,
+@@ -170,7 +184,7 @@ private:
+             const common_chat_session & chat_session = {});
+     std::unique_ptr<server_res_generator> handle_slots_save(const server_http_req & req, int id_slot);
+     std::unique_ptr<server_res_generator> handle_slots_restore(const server_http_req & req, int id_slot);
+-    std::unique_ptr<server_res_generator> handle_slots_erase(const server_http_req &, int id_slot);
++    std::unique_ptr<server_res_generator> handle_slots_erase(const server_http_req &, int id_slot, bool stateful_reset = false);
+     std::unique_ptr<server_res_generator> handle_embeddings_impl(const server_http_req & req, task_response_type res_type);
+     std::unique_ptr<server_res_generator> handle_count_tokens(const server_http_req & req, task_response_type res_type);
+ 
+@@ -191,6 +205,10 @@ private:
+     server_metrics cached_metrics;
+     // set when a scrape during sleep already reported the throughput buckets
+     bool           should_reset_buckets = false;
++    // One in-memory live conversation, scoped to this server instance.
++    // The actual conversation state is the KV cache in slot 0, not this flag.
++    std::mutex     mutex_stateful;
++    bool           stateful_chat_started = false;
+     // call right before sleep to update the cached responses
+     void update_cached_responses(bool is_sleeping);
+ };
+diff --git a/tools/server/server-http.cpp b/tools/server/server-http.cpp
+index 33cbb156c55938ffa74e3c693bd16863655d4f33..31f1c3db33a651897989f6c5fd0a88952980c38f 100644
+--- a/tools/server/server-http.cpp
++++ b/tools/server/server-http.cpp
+@@ -10,7 +10,9 @@
+ #include <future>
+ #include <memory>
+ #include <string>
++#include <atomic>
+ #include <thread>
++#include <iterator>
+ 
+ //
+ // HTTP implementation using cpp-httplib
+@@ -23,6 +25,7 @@ public:
+     std::vector<std::thread> threads; // one thread per listener
+     std::unique_ptr<httplib::ThreadPool> pool; // single pool shared among all listeners
+     int n_threads_http = 0;
++    std::atomic<bool> stopping{false}; // stop() was asked: a listener that ends stays ended
+ };
+ 
+ class server_http_task_queue : public httplib::TaskQueue {
+@@ -50,6 +53,16 @@ server_http_context::~server_http_context() {
+     }
+ }
+ 
++// PS5LM: the app shows each request and what was answered on the TV. It
++// defines these; any other build leaves them null and nothing is called.
++extern "C" {
++__attribute__((weak)) void ps5lm_activity_begin(int id, const char * method, const char * path, const char * remote,
++                                                const char * body, size_t body_len);
++__attribute__((weak)) void ps5lm_activity_data(int id, const char * data, size_t len);
++__attribute__((weak)) void ps5lm_activity_end(int id, int status);
++}
++static std::atomic<int> ps5lm_activity_next{ 0 };
++
+ static void log_server_request(const httplib::Request & req, const httplib::Response & res) {
+     // skip logging requests that are regularly sent, to avoid log spam
+     if (req.path == "/health"
+@@ -197,7 +210,7 @@ bool server_http_context::init_listener(const common_params & params) {
+     });
+ 
+     srv->set_error_handler([](const httplib::Request &, httplib::Response & res) {
+-        if (res.status == 404) {
++        if (res.status == 404 && res.body.empty() && res.body.empty() && res.body.empty()) {
+             res.set_content(
+                 safe_json_to_str(json {
+                     {"error", {
+@@ -528,9 +541,23 @@ bool server_http_context::start() {
+     pimpl->pool = std::make_unique<httplib::ThreadPool>(pimpl->n_threads_http, pimpl->n_threads_http + 1024);
+     for (size_t i = 0; i < pimpl->servers.size(); ++i) {
+         const auto & srv = pimpl->servers[i];
+-        pimpl->threads.emplace_back([srv = srv.get(), addr = listening_addresses[i]] {
+-            if (!srv->listen_after_bind()) {
+-                SRV_ERR("listener on %s stopped unexpectedly\n", addr.c_str());
++        // PS5LM: when the network drops (link down, a new DHCP address),
++        // accept() fails with an error httplib takes as fatal and closes the
++        // listening socket: the model stays loaded with nothing to reach it.
++        // Bind again, once a second, until it works or stop() is asked.
++        const std::string host = pimpl->hosts[i];
++        const int bind_port = port;
++        pimpl->threads.emplace_back([srv = srv.get(), addr = listening_addresses[i], host, bind_port,
++                                     stopping = &pimpl->stopping] {
++            while (!srv->listen_after_bind() && !*stopping) {
++                SRV_ERR("listener on %s stopped unexpectedly (errno %d); listening again\n", addr.c_str(), errno);
++                do {
++                    std::this_thread::sleep_for(std::chrono::seconds(1));
++                    srv->stop(); // clears the failed state; the socket is closed already
++                } while (!*stopping && !srv->bind_to_port(host, bind_port));
++                if (!*stopping) {
++                    SRV_INF("listener on %s is back\n", addr.c_str());
++                }
+             }
+         });
+         srv->wait_until_ready();
+@@ -546,6 +573,7 @@ bool server_http_context::start() {
+ }
+ 
+ void server_http_context::stop() const {
++    pimpl->stopping = true;
+     for (const auto & srv : pimpl->servers) {
+         if (srv) {
+             srv->stop();
+@@ -632,7 +660,8 @@ static std::string build_query_string(const httplib::Request & req) {
+ // using unique_ptr for request to allow safe capturing in lambdas
+ using server_http_req_ptr = std::unique_ptr<server_http_req>;
+ 
+-static void process_handler_response(server_http_req_ptr && request, server_http_res_ptr & response, httplib::Response & res) {
++static void process_handler_response(server_http_req_ptr && request, server_http_res_ptr & response, httplib::Response & res,
++                                     int activity = -1) {
+     if (response->is_stream()) {
+         res.status = response->status;
+         // Tell Nginx to not buffer any streamed response
+@@ -643,9 +672,12 @@ static void process_handler_response(server_http_req_ptr && request, server_http
+         std::shared_ptr<server_http_req> q_ptr = std::move(request);
+         std::shared_ptr<server_http_res> r_ptr = std::move(response);
+ 
+-        const auto chunked_content_provider = [response = r_ptr](size_t, httplib::DataSink & sink) -> bool {
++        const auto chunked_content_provider = [response = r_ptr, activity](size_t, httplib::DataSink & sink) -> bool {
+             std::string chunk;
+             const bool has_next = response->next(chunk);
++            if (!chunk.empty() && activity >= 0 && ps5lm_activity_data) {
++                ps5lm_activity_data(activity, chunk.data(), chunk.size());
++            }
+             if (!chunk.empty()) {
+                 if (!sink.write(chunk.data(), chunk.size())) {
+                     return false;
+@@ -658,7 +690,10 @@ static void process_handler_response(server_http_req_ptr && request, server_http
+             }
+             return has_next;
+         };
+-        const auto on_complete = [request = q_ptr, response = r_ptr](bool) mutable {
++        const auto on_complete = [request = q_ptr, response = r_ptr, activity](bool) mutable {
++            if (activity >= 0 && ps5lm_activity_end) {
++                ps5lm_activity_end(activity, response->status);
++            }
+             response->on_complete();
+             response.reset();
+             request.reset();
+@@ -668,6 +703,10 @@ static void process_handler_response(server_http_req_ptr && request, server_http
+         res.status = response->status;
+         set_headers(res, response->headers);
+         res.set_content(response->data, response->content_type);
++        if (activity >= 0 && ps5lm_activity_data && ps5lm_activity_end) {
++            ps5lm_activity_data(activity, response->data.data(), response->data.size());
++            ps5lm_activity_end(activity, response->status);
++        }
+         response->on_complete();
+     }
+ }
+@@ -735,8 +774,81 @@ void server_http_context::post(const std::string & path, const server_http_conte
+             std::move(files),
+             req.is_connection_closed
+         });
++        const int activity = ps5lm_activity_begin ? ps5lm_activity_next++ : -1;
++        if (activity >= 0) {
++            ps5lm_activity_begin(activity, "POST", req.path.c_str(), req.remote_addr.c_str(), body.data(), body.size());
++        }
+         server_http_res_ptr response = handler(*request);
+-        process_handler_response(std::move(request), response, res);
++        process_handler_response(std::move(request), response, res, activity);
++    };
++    const std::string full_path = path_prefix + path;
++    for (const auto & srv : pimpl->servers) {
++        srv->Post(full_path, callback);
++    }
++}
++
++// PS5LM Stage 1 (Gate A): reject duplicate identity/media headers before
++// get_headers() collapses them into a std::map.
++static std::string validate_stateful_headers(const httplib::Request & req) {
++    for (const char * name : {"content-type", "content-encoding", "x-conversation-id", "x-ps5lm-capability"}) {
++        auto range = req.headers.equal_range(name);
++        if (std::distance(range.first, range.second) > 1) {
++            return std::string("Duplicate header not permitted: ") + name;
++        }
++    }
++    return {};
++}
++
++// PS5LM Stage 1 (Gate A): route-specific ContentReader POST.
++void server_http_context::post_with_content_reader(
++        const std::string & path,
++        size_t payload_limit,
++        const server_http_context::handler_t & handler) const {
++    handlers.emplace(path, handler);
++    auto callback = [handler, payload_limit](
++            const httplib::Request & req,
++            httplib::Response & res,
++            const httplib::ContentReader & content_reader) {
++        const std::string header_err = validate_stateful_headers(req);
++        if (!header_err.empty()) {
++            res.status = 400;
++            res.set_content(
++                safe_json_to_str(json{{"error", format_error_response(header_err, ERROR_TYPE_INVALID_REQUEST)}}),
++                "application/json");
++            return;
++        }
++        std::string body;
++        size_t total = 0;
++        bool too_large = false;
++        content_reader([&](const char * data, size_t len) -> bool {
++            if (len == 0) return true;
++            total += len;
++            if (total > payload_limit) { too_large = true; return false; }
++            body.append(data, len);
++            return true;
++        });
++        if (too_large) {
++            res.status = 413;
++            res.set_content(
++                safe_json_to_str(json{{"error", format_error_response("request_body_too_large", ERROR_TYPE_INVALID_REQUEST)}}),
++                "application/json");
++            return;
++        }
++        server_http_req_ptr request = std::make_unique<server_http_req>(server_http_req{
++            get_params(req),
++            get_headers(req),
++            req.path,
++            build_query_string(req),
++            body,
++            {},
++            req.is_connection_closed
++        });
++        const int activity = ps5lm_activity_begin ? ps5lm_activity_next++ : -1;
++        if (activity >= 0) {
++            ps5lm_activity_begin(activity, "POST", req.path.c_str(), req.remote_addr.c_str(), body.data(), body.size());
++        }
++        server_http_res_ptr response = handler(*request);
++        process_handler_response(std::move(request), response, res, activity);
+     };
+     const std::string full_path = path_prefix + path;
+     for (const auto & srv : pimpl->servers) {
+diff --git a/tools/server/server-http.h b/tools/server/server-http.h
+index 63fd2c186b6ad4ae1c75d108e55caed21917478a..19b8290dd29b2c82778ddb029d37fcf71eba4fe6 100644
+--- a/tools/server/server-http.h
++++ b/tools/server/server-http.h
+@@ -8,6 +8,7 @@
+ #include <thread>
+ #include <vector>
+ #include <cstdint>
++#include <cstddef>
+ #include <unordered_map>
+ 
+ struct common_params;
+@@ -78,6 +79,9 @@ struct server_http_context {
+     int port    = 9931;
+     bool is_ssl = false;
+ 
++    // PS5LM Stage 1 (Gate A): stateful-specific request body limit.
++    static constexpr size_t STATEFUL_PAYLOAD_MAX_BYTES = 2u * 1024u * 1024u;
++
+     server_http_context();
+     ~server_http_context();
+ 
+@@ -88,6 +92,14 @@ struct server_http_context {
+ 
+     void get(const std::string & path, const handler_t & handler) const;
+     void post(const std::string & path, const handler_t & handler) const;
++
++    // PS5LM Stage 1 (Gate A): route-specific ContentReader POST.
++    // Enforces `payload_limit` bytes during receive (before full accumulation)
++    // and rejects duplicate identity/media headers before they are flattened.
++    // Does NOT alter global httplib::Server::payload_max_length_.
++    void post_with_content_reader(const std::string & path,
++                                  size_t payload_limit,
++                                  const handler_t & handler) const;
+     void del(const std::string & path, const handler_t & handler) const;
+ 
+     // Register the Google Cloud Platform (Vertex AI) compat (AIP_PREDICT_ROUTE env var, or /predict)
+diff --git a/tools/server/server-schema.cpp b/tools/server/server-schema.cpp
+index 54e126aa0c3572895042cd0a8c4faf4a0eb0b9f7..30efbbb78ee9388b19e5bbd920c6f999e7bf5f54 100644
+--- a/tools/server/server-schema.cpp
++++ b/tools/server/server-schema.cpp
+@@ -187,6 +187,17 @@ std::vector<std::unique_ptr<field>> make_llama_cmpl_schema(const common_params &
+     add((new field_bool("backend_sampling", params.sampling.backend_sampling))
+         ->set_desc("Use backend sampling instead of llama.cpp sampling"));
+ 
++    // PS5LM fork: interpretability. Keep the parsed value as json; the task
++    // parses it into task_params::introspect once the task is created.
++    add((new field_json("introspect"))
++        ->set_desc("Return raw logits and/or per-layer activations for this request. "
++                   "Object with any of: logits (true or {top_k, entropy, probs, full, max_full_rows}), "
++                   "positions (\"last\", \"all\" or a list of token indices), "
++                   "activations (list of tensor names, or {tensors, layers}), generated (bool)")
++        ->set_handler([&](field_eval_context & ctx, const json & data) {
++            ctx.params.introspect_json = data.at("introspect");
++        }));
++
+     add((new field_bool("post_sampling_probs", params.post_sampling_probs))
+         ->set_desc("Return probabilities of top n_probs tokens after applying the sampling chain"));
+ 
+diff --git a/tools/server/server-task.cpp b/tools/server/server-task.cpp
+index 3f30da2cd6f5007ec038dfcc84064cfcd2834a35..542d559726527ac93f904ebdebafa8d44d8f2eec 100644
+--- a/tools/server/server-task.cpp
++++ b/tools/server/server-task.cpp
+@@ -351,6 +351,10 @@ json server_task_result_cmpl_final::to_json_non_oaicompat() {
+     if (!stream && !probs_output.empty()) {
+         res["completion_probabilities"] = completion_token_output::probs_vector_to_json(probs_output, post_sampling_probs);
+     }
++    // PS5LM fork: raw logits and per-layer activations, when the request asked for them
++    if (!introspect.is_null()) {
++        res["introspection"] = introspect;
++    }
+     return response_fields.empty() ? res : json_get_nested_values(response_fields, res);
+ }
+ 
+diff --git a/tools/server/server-task.h b/tools/server/server-task.h
+index 50926ec3ca8a78ca51935c33ab3715123f4be3d6..fd230dd0f3648b8e36bbf3c8aa6d68a00de687bc 100644
+--- a/tools/server/server-task.h
++++ b/tools/server/server-task.h
+@@ -10,6 +10,7 @@
+ 
+ // TODO: prevent including the whole server-common.h as we only use server_tokens
+ #include "server-common.h"
++#include "server-introspect.h" // PS5LM fork: introspection request/response types
+ 
+ 
+ enum server_task_type {
+@@ -99,6 +100,12 @@ struct task_params {
+     // Embeddings
+     int32_t embd_normalize = 2; // (-1=none, 0=max absolute int16, 1=taxicab, 2=Euclidean/L2, >2=p-norm)
+ 
++    // PS5LM fork: interpretability ("introspect" request field).
++    // introspect_json is the raw request value; introspect is the parsed form,
++    // filled once the task is built (see server_introspect_params_from_json).
++    json introspect_json = nullptr;
++    struct server_introspect_params introspect;
++
+     json format_logit_bias(const std::vector<llama_logit_bias> & logit_bias) const;
+     json to_json(bool only_metrics = false) const;
+ };
+@@ -146,6 +153,18 @@ struct server_task {
+ 
+     // used by parallel sampling (multiple completions from same prompt)
+     int id_parent  = -1;
++
++    // PS5LM stateful chat: these flags are consumed by server_context before
++    // slot selection. They are intentionally task-local; no transcript is
++    // persisted and the live KV cache remains the source of context.
++    bool stateful_append_prompt = false;
++    bool stateful_clear_prompt  = false;
++    bool stateful_session       = false;
++    bool stateful_reset         = false;
++    llama_tokens stateful_end_tokens;
++    std::string  stateful_manifest_hash;
++    std::string  stateful_request_id;
++
+     // temporary store of child tasks for scheduling
+     // note: accessing to elements is invalid after the task is moved to server_slot
+     std::vector<server_task> child_tasks;
+@@ -384,6 +403,9 @@ struct server_task_result_cmpl_final : server_task_result {
+ 
+     task_params generation_params;
+ 
++    // PS5LM fork: the introspection payload of this request (null unless requested)
++    json introspect = nullptr;
++
+     // response formatting
+     bool               verbose  = false;
+     task_response_type res_type = TASK_RESPONSE_TYPE_NONE;
+diff --git a/tools/server/server-tools.cpp b/tools/server/server-tools.cpp
+index 12e9dbb8cfa9e54556c6292609572621498ec124..91fd5721343b689933748e18fbd313eca8f64360 100644
+--- a/tools/server/server-tools.cpp
++++ b/tools/server/server-tools.cpp
+@@ -306,6 +306,12 @@ public:
+         const std::string p = expand_home(path);
+ 
+         fs::path full = path_from_utf8(p);
++        // PS5LM: with LLAMA_TOOLS_ROOT set, a relative path starts there (a
++        // PS5 title cannot read its working directory).
++        const char * tools_root = std::getenv("LLAMA_TOOLS_ROOT");
++        if (!full.is_absolute() && tools_root && *tools_root) {
++            full = path_from_utf8(tools_root) / full;
++        }
+         if (!full.is_absolute()) {
+             if (cwd.empty()) {
+                 std::error_code ec;
+@@ -323,6 +329,15 @@ public:
+         if (!full.has_filename() && full != full.root_path()) {
+             full = full.parent_path();
+         }
++        // PS5LM: with LLAMA_TOOLS_ROOT set, the tools see that folder as the
++        // whole filesystem: a path outside it is taken as relative to it.
++        if (const char * root_env = std::getenv("LLAMA_TOOLS_ROOT"); root_env && *root_env) {
++            const fs::path root = path_from_utf8(root_env).lexically_normal();
++            const fs::path rel  = full.lexically_relative(root);
++            if (rel.empty() || *rel.begin() == "..") {
++                full = (root / full.relative_path()).lexically_normal();
++            }
++        }
+         return path_to_utf8(full);
+     }
+ 
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index 871e827bef1d83efbd75f08f9fba8abfc1f7a184..1072815d13a3954d8e467bb5504fc3cdbee70aba 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -241,6 +241,8 @@ int llama_server(common_params & params, int argc, char ** argv, server_child &
+         routes.post_systemone              = models_routes->proxy_post;
+         routes.post_tokenize               = models_routes->proxy_post;
+         routes.post_detokenize             = models_routes->proxy_post;
++        // PS5LM fork
++        routes.post_introspect             = models_routes->proxy_post;
+         routes.post_apply_template         = models_routes->proxy_post;
+         routes.post_chat_completions_tok   = models_routes->proxy_post;
+         routes.post_responses_tok_oai      = models_routes->proxy_post;
+@@ -272,6 +274,26 @@ int llama_server(common_params & params, int argc, char ** argv, server_child &
+     ctx_http.post("/v1/completions",           ex_wrapper(routes.post_completions_oai));
+     ctx_http.post("/chat/completions",         ex_wrapper(routes.post_chat_completions));
+     ctx_http.post("/v1/chat/completions",      ex_wrapper(routes.post_chat_completions));
++    // PS5LM stateful chat keeps one live conversation in the server's KV cache.
++    // Clients send the normal OpenAI messages array; after the first request the
++    // handler consumes only the newest user turn.
++    //
++    // PS5LM Stage 1 (Gate A): use post_with_content_reader so the 2 MiB limit
++    // and duplicate-header rejection are enforced before body accumulation and
++    // header flattening, without changing global payload_max_length_.
++    ctx_http.post_with_content_reader(
++        "/v1/stateful/chat/completions",
++        server_http_context::STATEFUL_PAYLOAD_MAX_BYTES,
++        ex_wrapper(routes.post_stateful_chat_completions));
++    ctx_http.post("/v1/stateful/reset",           ex_wrapper(routes.post_stateful_reset));
++    ctx_http.post("/v1/stateful/generations/:generation_id/ack", ex_wrapper(routes.post_stateful_ack));
++    ctx_http.post("/v1/stateful/generations/:generation_id/cancel", ex_wrapper(routes.post_stateful_cancel));
++
++    // PS5LM Stage 1 (control lookups)
++    ctx_http.get ("/v1/stateful/info",                     ex_wrapper(routes.get_stateful_info));
++    ctx_http.get ("/v1/stateful/operations/:request_id",   ex_wrapper(routes.get_stateful_operation));
++    ctx_http.get ("/v1/stateful/cancellations/:cancel_id", ex_wrapper(routes.get_stateful_cancellation));
++    ctx_http.get ("/v1/stateful/resets/:reset_id",         ex_wrapper(routes.get_stateful_reset));
+     ctx_http.post("/v1/chat/completions/control", ex_wrapper(routes.post_control));
+     ctx_http.post("/v1/responses",             ex_wrapper(routes.post_responses_oai));
+     ctx_http.post("/responses",                ex_wrapper(routes.post_responses_oai));
+@@ -289,6 +311,9 @@ int llama_server(common_params & params, int argc, char ** argv, server_child &
+     ctx_http.post("/v1/systemone",             ex_wrapper(routes.post_systemone));
+     ctx_http.post("/tokenize",                 ex_wrapper(routes.post_tokenize));
+     ctx_http.post("/detokenize",               ex_wrapper(routes.post_detokenize));
++    // PS5LM fork: raw logits and per-layer activations (interpretability)
++    ctx_http.post("/introspect",               ex_wrapper(routes.post_introspect));
++    ctx_http.post("/v1/introspect",            ex_wrapper(routes.post_introspect));
+     ctx_http.post("/apply-template",           ex_wrapper(routes.post_apply_template));
+     // token counting
+     ctx_http.post("/chat/completions/input_tokens",    ex_wrapper(routes.post_chat_completions_tok));

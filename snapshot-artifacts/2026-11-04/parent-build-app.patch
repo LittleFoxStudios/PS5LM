@@ -1,0 +1,16 @@
+diff --git a/scripts/build-app.sh b/scripts/build-app.sh
+index 70c66a72af69cb07a99d197354b7beb539747208..ea5151ed1397dd2505f21cf539fc5be945607f83 100755
+--- a/scripts/build-app.sh
++++ b/scripts/build-app.sh
+@@ -59,7 +59,10 @@ fi
+ 
+ # The PS5 changes to llama.cpp (patches/), as scripts/build-llama.sh applies them.
+ for p in "$root"/patches/*.patch; do
+-    git -C "$llama" apply --reverse --check "$p" 2>/dev/null || git -C "$llama" apply "$p"
++    # Only apply if it can be applied forward. If it fails, it's already applied.
++    if git -C "$llama" apply --check "$p" 2>/dev/null; then
++        git -C "$llama" apply "$p"
++    fi
+ done
+ 
+ flags="-DSUBPROCESS_HAVE_CWD=0 -I$headers/include"

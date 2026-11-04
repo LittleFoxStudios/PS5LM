@@ -1,0 +1,10 @@
+llama.cpp tracked working-tree whitespace audit
+
+Status: REVIEW REQUIRED
+
+Confirmed source warnings:
+- tools/server/server-context.cpp:5936
+- tools/server/server-context.cpp:6121
+
+Both warnings concern added blank lines with trailing whitespace.
+The source and corresponding patch artifacts are preserved unchanged.

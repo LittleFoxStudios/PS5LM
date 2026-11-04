@@ -1,0 +1,19 @@
+ common/common.cpp               |   20 +
+ common/common.h                 |    4 +
+ common/jinja/value.cpp          |   44 +-
+ common/log.cpp                  |   40 ++
+ ggml/src/ggml-cpu/ggml-cpu.c    |   52 ++
+ tools/server/CMakeLists.txt     |    2 +
+ tools/server/server-chat.cpp    |   35 ++
+ tools/server/server-common.cpp  |    7 +-
+ tools/server/server-common.h    |    4 +-
+ tools/server/server-context.cpp | 1293 ++++++++++++++++++++++++++++++++++++++-
+ tools/server/server-context.h   |   20 +-
+ tools/server/server-http.cpp    |  128 +++-
+ tools/server/server-http.h      |   12 +
+ tools/server/server-schema.cpp  |   11 +
+ tools/server/server-task.cpp    |    4 +
+ tools/server/server-task.h      |   22 +
+ tools/server/server-tools.cpp   |   15 +
+ tools/server/server.cpp         |   25 +
+ 18 files changed, 1716 insertions(+), 22 deletions(-)

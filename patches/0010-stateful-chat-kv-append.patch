@@ -1,0 +1,531 @@
+diff --git a/tools/server/server-common.cpp b/tools/server/server-common.cpp
+index c32c0d1a5aa7b09e0afe4655a305c6d73f8e27d7..74576490640ba96d8b592b1ff8c82a091a2e19a7 100644
+--- a/tools/server/server-common.cpp
++++ b/tools/server/server-common.cpp
+@@ -1272,7 +1272,9 @@ json oaicompat_chat_params_parse(
+     json & body, /* openai api json semantics */
+     const server_chat_params & opt,
+     std::vector<raw_buffer> & out_files,
+-    common_chat_session & out_session)
++    common_chat_session & out_session,
++    bool override_prefill_assistant,
++    bool prefill_assistant_override)
+ {
+     json llama_params;
+ 
+@@ -1371,7 +1373,8 @@ json oaicompat_chat_params_parse(
+     inputs.continue_final_message = body.contains("continue_final_message") ?
+         common_chat_continuation_parse(body.at("continue_final_message")) :
+         COMMON_CHAT_CONTINUATION_NONE;
+-    if (inputs.continue_final_message == COMMON_CHAT_CONTINUATION_NONE && opt.prefill_assistant
++    const bool prefill_assistant = override_prefill_assistant ? prefill_assistant_override : opt.prefill_assistant;
++    if (inputs.continue_final_message == COMMON_CHAT_CONTINUATION_NONE && prefill_assistant
+         && !inputs.messages.empty() && inputs.messages.back().role == "assistant") {
+         if (inputs.messages.size() >= 2 && inputs.messages[inputs.messages.size() - 2].role == "assistant") {
+             throw std::invalid_argument("Cannot have 2 or more assistant messages at the end of the list.");
+diff --git a/tools/server/server-common.h b/tools/server/server-common.h
+index 5bd2ed57ab8948c2d9384d139634f61b315890ce..8027f7d5d03b13c4f21efe3e4fda612f34ae78e5 100644
+--- a/tools/server/server-common.h
++++ b/tools/server/server-common.h
+@@ -359,7 +359,9 @@ json oaicompat_chat_params_parse(
+     json & body, /* openai api json semantics */
+     const server_chat_params & opt,
+     std::vector<raw_buffer> & out_files,
+-    common_chat_session & out_session);
++    common_chat_session & out_session,
++    bool override_prefill_assistant = false,
++    bool prefill_assistant_override = false);
+ 
+ // used by /embeddings endpoint, content has the same format as a chat message content array
+ server_tokens tokenize_oai_content_array(
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index c78578209a714d8ae3c818d9adc990e0601177d0..ba87c80e6d5d28ec1879bd197778cff42e6d457c 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -27,6 +27,7 @@
+ #include <random>
+ #include <utility>
+ #include <fstream>
++#include <iterator>
+ 
+ // fix problem with std::min and std::max
+ #if defined(_WIN32)
+@@ -973,6 +974,9 @@ public:
+     server_queue    queue_tasks;
+     server_response queue_results;
+ 
++    // Slot 0 is reserved while the in-memory stateful conversation is active.
++    bool stateful_session_active = false;
++
+     // note: chat_params must not be refreshed upon existing sleeping state
+     server_chat_params chat_params;
+ 
+@@ -2816,6 +2820,14 @@ private:
+             case SERVER_TASK_TYPE_RERANK:
+             case SERVER_TASK_TYPE_DECISION:
+                 {
++                    if (stateful_session_active && !task.stateful_session) {
++                        send_error(task, "A stateful conversation is active in slot 0; use /v1/stateful/chat/completions or POST /v1/stateful/reset before using the ordinary completion endpoints", ERROR_TYPE_INVALID_REQUEST);
++                        break;
++                    }
++                    if (task.stateful_session) {
++                        stateful_session_active = true;
++                    }
++
+                     // special case: if input is provided via CLI, tokenize it first
+                     // otherwise, no need to tokenize as it's already done inside the HTTP thread
+                     if (task.cli) {
+@@ -2826,6 +2838,62 @@ private:
+ 
+                     const int id_task = task.id;
+ 
++                    // Stateful chat pins one live conversation to one slot. Wait for
++                    // that slot to become idle before touching its token sequence, then
++                    // append only the new turn tokens to the retained sequence. This
++                    // preserves the existing KV cache and avoids replaying old messages
++                    // through the model.
++                    if (task.stateful_clear_prompt || task.stateful_append_prompt) {
++                        server_slot * stateful_slot = get_slot_by_id(task.id_slot);
++                        if (stateful_slot == nullptr) {
++                            send_error(task, "Invalid slot for stateful chat", ERROR_TYPE_INVALID_REQUEST);
++                            break;
++                        }
++                        if (stateful_slot->is_processing()) {
++                            SRV_DBG("stateful slot %d is busy, defer task id_task = %d\n", stateful_slot->id, task.id);
++                            queue_tasks.defer(std::move(task));
++                            break;
++                        }
++
++                        if (task.stateful_clear_prompt) {
++                            stateful_slot->prompt_clear();
++                            task.stateful_clear_prompt = false;
++                        }
++
++                        if (task.stateful_append_prompt) {
++                            if (stateful_slot->prompt.tokens.empty()) {
++                                send_error(task, "No active stateful context; call /v1/stateful/reset and start a new turn", ERROR_TYPE_INVALID_REQUEST);
++                                break;
++                            }
++                            server_tokens combined = stateful_slot->prompt.tokens.clone();
++                            const llama_token last_token = combined[combined.size() - 1];
++                            if (llama_vocab_is_eog(vocab, last_token)) {
++                                // The model already emitted an end-of-turn token. Skip
++                                // the first matching terminator from the template suffix,
++                                // but retain any template-specific tokens after it.
++                                auto end_token = std::find_if(
++                                    task.stateful_end_tokens.begin(),
++                                    task.stateful_end_tokens.end(),
++                                    [&](llama_token token) { return llama_vocab_is_eog(vocab, token); });
++                                if (end_token != task.stateful_end_tokens.end()) {
++                                    for (auto it = std::next(end_token); it != task.stateful_end_tokens.end(); ++it) {
++                                        combined.push_back(*it);
++                                    }
++                                }
++                            } else {
++                                // A length/custom-stop ending may not have emitted the
++                                // template's assistant terminator. Add it before the user turn.
++                                for (const llama_token token : task.stateful_end_tokens) {
++                                    combined.push_back(token);
++                                }
++                            }
++                            combined.push_back(task.tokens);
++                            task.tokens = std::move(combined);
++                            task.stateful_append_prompt = false;
++                            task.params.cache_prompt = true;
++                        }
++                    }
++
+                     server_slot * slot = get_available_slot(task);
+ 
+                     //
+@@ -3037,6 +3105,10 @@ private:
+                         send_error(task, "Invalid slot ID", ERROR_TYPE_INVALID_REQUEST);
+                         break;
+                     }
++                    if (stateful_session_active && !task.stateful_reset) {
++                        send_error(task, "A stateful conversation is active; use POST /v1/stateful/reset to clear its KV cache", ERROR_TYPE_INVALID_REQUEST);
++                        break;
++                    }
+                     if (slot->is_processing()) {
+                         // if requested slot is unavailable, we defer this task for processing later
+                         SRV_DBG("requested slot is unavailable, defer task, id_task = %d\n", task.id);
+@@ -3105,6 +3177,10 @@ private:
+                         send_error(task, "Invalid slot ID", ERROR_TYPE_INVALID_REQUEST);
+                         break;
+                     }
++                    if (stateful_session_active && !task.stateful_reset) {
++                        send_error(task, "A stateful conversation is active; use POST /v1/stateful/reset to clear its KV cache", ERROR_TYPE_INVALID_REQUEST);
++                        break;
++                    }
+                     if (slot->is_processing()) {
+                         // if requested slot is unavailable, we defer this task for processing later
+                         SRV_DBG("requested slot is unavailable, defer task, id_task = %d\n", task.id);
+@@ -3116,6 +3192,9 @@ private:
+                     const size_t n_erased = slot->prompt.tokens.size();
+ 
+                     slot->prompt_clear();
++                    if (id_slot == 0 && task.stateful_reset) {
++                        stateful_session_active = false;
++                    }
+ 
+                     auto res = std::make_unique<server_task_result_slot_erase>();
+                     res->id       = task.id;
+@@ -3371,6 +3450,13 @@ private:
+         // TODO: simplify and improve
+         iterate(slots, [&](server_slot & slot) {
+             if (slot.state == SLOT_STATE_GENERATING && slot.prompt.n_tokens() + 1 >= slot.n_ctx) {
++                if (slot.task && slot.task->stateful_session) {
++                    // Stateful chat must never silently evict earlier conversation
++                    // tokens. Preserve the full slot and stop this turn at capacity.
++                    send_error(slot, "Stateful conversation reached the model context limit; the live context was preserved. Reset the stateful session or restart the server to continue.", ERROR_TYPE_SERVER);
++                    slot.release();
++                    return;
++                }
+                 if (!params_base.ctx_shift) {
+                     // this check is redundant (for good)
+                     // we should never get here, because generation should already stopped in process_token()
+@@ -5076,8 +5162,10 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
+         // process prompt
+         std::vector<server_tokens> inputs;
+ 
+-        if (res_type != TASK_RESPONSE_TYPE_NONE && ctx_server.mctx != nullptr) {
+-            // This is the case used by OAI compatible chat path with MTMD. TODO It can be moved to the path below.
++        if (res_type != TASK_RESPONSE_TYPE_NONE && ctx_server.mctx != nullptr && prompt.is_string()) {
++            // This is the case used by OAI compatible chat path with MTMD. Stateful
++            // continuation prompts may instead be arrays of already-tokenized suffix
++            // tokens; those must not be routed through the string-only MTMD path.
+             inputs.push_back(process_mtmd_prompt(ctx_server.mctx, prompt.get<std::string>(), files, ctx_server.init_opt));
+         } else {
+             // Everything else, including multimodal completions.
+@@ -5131,4 +5219,8 @@ std::unique_ptr<server_res_generator> server_routes::handle_completions_impl(
+             task.id_slot = json_value(data, "id_slot", -1);
++            task.stateful_append_prompt = json_value(data, "_ps5lm_stateful_append_prompt", false);
++            task.stateful_clear_prompt  = json_value(data, "_ps5lm_stateful_clear_prompt", false);
++            task.stateful_session       = json_value(data, "_ps5lm_stateful_session", false);
++            task.stateful_end_tokens = json_value(data, "_ps5lm_stateful_end_tokens", llama_tokens());
+             sse_ping_interval = task.params.sse_ping_interval;
+ 
+             // OAI-compat
+@@ -5460,6 +5552,211 @@ json server_routes::get_model_info() const {
+     return get_res_model_info(*meta);
+ }
+ 
++static std::string stateful_message_text(const json & content) {
++    if (content.is_string()) {
++        return content.get<std::string>();
++    }
++    if (content.is_null()) {
++        return std::string();
++    }
++    if (content.is_array()) {
++        std::string text;
++        for (const auto & part : content) {
++            if (json_value(part, "type", std::string()) != "text" ||
++                !part.contains("text") || !part.at("text").is_string()) {
++                throw std::invalid_argument("Stateful chat currently supports text-only user turns; use /v1/chat/completions for multimodal turns");
++            }
++            text += part.at("text").get<std::string>();
++        }
++        return text;
++    }
++    throw std::invalid_argument("Stateful chat user content must be a string or an array of text parts");
++}
++
++std::unique_ptr<server_res_generator> server_routes::handle_stateful_chat_completions(const server_http_req & req) {
++    auto error_res = create_response();
++    std::unique_lock<std::mutex> stateful_lock(mutex_stateful);
++
++    bool starting = false;
++    try {
++        json body = json::parse(req.body);
++        if (!body.contains("messages") || !body.at("messages").is_array() || body.at("messages").empty()) {
++            throw std::invalid_argument("'messages' must be a non-empty array");
++        }
++        if (json_value(body, "n", 1) != 1) {
++            throw std::invalid_argument("Stateful chat supports one completion per request (n=1)");
++        }
++        if (body.contains("tools") && body.at("tools").is_array() && !body.at("tools").empty()) {
++            throw std::invalid_argument("Stateful chat does not yet support tool calling");
++        }
++        if (json_value(body, "tool_choice", std::string("auto")) != "auto") {
++            throw std::invalid_argument("Stateful chat does not yet support tool_choice");
++        }
++
++        starting = !stateful_chat_started;
++        std::vector<raw_buffer> files;
++        common_chat_session session;
++        json data;
++
++        if (starting) {
++            // The initial request may carry a full starting prompt (system message,
++            // imported history, etc.). It is evaluated once and pins the session to
++            // slot 0; a clear happens in server_context after that slot is idle.
++            data = oaicompat_chat_params_parse(
++                ctx_server.vocab,
++                body,
++                meta->chat_params,
++                files,
++                session);
++            data["id_slot"] = 0;
++            data["cache_prompt"] = true;
++            data["_ps5lm_stateful_clear_prompt"] = true;
++        } else {
++            const json & messages = body.at("messages");
++            const json & last_message = messages.back();
++            if (json_value(last_message, "role", std::string()) != "user") {
++                throw std::invalid_argument("Stateful chat requires the newest message to have role 'user'");
++            }
++            const std::string user_text = stateful_message_text(json_value(last_message, "content", json()));
++
++            // Move the request object rather than deep-copying its accumulated
++            // messages array. Older transcript entries are not replayed or stored.
++            json current_body = std::move(body);
++            current_body["messages"] = json::array({
++                json{{"role", "user"}, {"content", user_text}}
++            });
++            current_body["add_generation_prompt"] = true;
++            current_body.erase("continue_final_message");
++
++            data = oaicompat_chat_params_parse(
++                ctx_server.vocab,
++                current_body,
++                meta->chat_params,
++                files,
++                session);
++
++            // Derive only the incremental template suffix. The synthetic assistant
++            // boundary makes the result model-template-aware without needing to keep
++            // previous user/assistant messages outside the live KV sequence.
++            auto render_template = [&](json template_body) -> std::string {
++                std::vector<raw_buffer> ignored_files;
++                common_chat_session ignored_session;
++                json rendered = oaicompat_chat_params_parse(
++                    ctx_server.vocab,
++                    template_body,
++                    meta->chat_params,
++                    ignored_files,
++                    ignored_session,
++                    true,
++                    false);
++                if (!rendered.contains("prompt") || !rendered.at("prompt").is_string()) {
++                    throw std::runtime_error("Chat template did not produce a text prompt");
++                }
++                return rendered.at("prompt").get<std::string>();
++            };
++
++            static const std::string boundary_content = "PS5LM_STATEFUL_BOUNDARY";
++            json base_body = current_body;
++            base_body["messages"] = json::array({
++                json{{"role", "assistant"}, {"content", boundary_content}}
++            });
++            base_body["add_generation_prompt"] = false;
++            base_body.erase("continue_final_message");
++
++            json combined_body = current_body;
++            combined_body["messages"] = json::array({
++                json{{"role", "assistant"}, {"content", boundary_content}},
++                json{{"role", "user"}, {"content", user_text}}
++            });
++            combined_body["add_generation_prompt"] = true;
++            combined_body.erase("continue_final_message");
++
++            const std::string base_prompt = render_template(std::move(base_body));
++            const std::string combined_prompt = render_template(std::move(combined_body));
++            if (combined_prompt.size() < base_prompt.size() ||
++                combined_prompt.compare(0, base_prompt.size(), base_prompt) != 0) {
++                throw std::invalid_argument(
++                    "This model's chat template is not append-compatible with the stateful endpoint; use /v1/chat/completions or reset the session");
++            }
++
++            const size_t boundary_pos = base_prompt.find(boundary_content);
++            if (boundary_pos == std::string::npos ||
++                base_prompt.find(boundary_content, boundary_pos + boundary_content.size()) != std::string::npos) {
++                throw std::invalid_argument("Chat template did not preserve the stateful assistant boundary");
++            }
++
++            // Tokenize the rendered strings and verify the *token* prefix too. A
++            // text-prefix match alone is insufficient for templates whose tokenizer
++            // merges across a textual boundary.
++            const llama_tokens base_tokens = tokenize_mixed(ctx_server.vocab, json(base_prompt), false, true);
++            const llama_tokens combined_tokens = tokenize_mixed(ctx_server.vocab, json(combined_prompt), false, true);
++            if (combined_tokens.size() < base_tokens.size() ||
++                !std::equal(base_tokens.begin(), base_tokens.end(), combined_tokens.begin())) {
++                throw std::invalid_argument("This model's tokenizer does not preserve the stateful chat-template prefix");
++            }
++
++            const std::string boundary_prefix = base_prompt.substr(0, boundary_pos + boundary_content.size());
++            const llama_tokens boundary_prefix_tokens = tokenize_mixed(ctx_server.vocab, json(boundary_prefix), false, true);
++            if (boundary_prefix_tokens.size() > base_tokens.size() ||
++                !std::equal(boundary_prefix_tokens.begin(), boundary_prefix_tokens.end(), base_tokens.begin())) {
++                throw std::invalid_argument("Chat template boundary is not token-prefix compatible");
++            }
++            const llama_tokens assistant_end_tokens(
++                base_tokens.begin() + boundary_prefix_tokens.size(), base_tokens.end());
++            const llama_tokens suffix_tokens(
++                combined_tokens.begin() + base_tokens.size(), combined_tokens.end());
++            if (suffix_tokens.empty()) {
++                throw std::invalid_argument("Stateful chat produced an empty incremental prompt suffix");
++            }
++
++            json suffix_token_ids = json::array();
++            for (const llama_token token : suffix_tokens) {
++                suffix_token_ids.push_back(token);
++            }
++            data["prompt"] = std::move(suffix_token_ids);
++            data["_ps5lm_stateful_end_tokens"] = assistant_end_tokens;
++            data["id_slot"] = 0;
++            data["cache_prompt"] = true;
++            data["_ps5lm_stateful_append_prompt"] = true;
++        }
++
++        data["_ps5lm_stateful_session"] = true;
++
++        // Stateful session is always a single, fixed slot. Do not permit a client
++        // option to disable the cache or route this request into a different slot.
++        data["id_slot"] = 0;
++        data["cache_prompt"] = true;
++        // Never let llama-server's normal context-shift policy discard older
++        // conversation tokens. When the fixed context is full, fail rather than
++        // silently forgetting the beginning of this live session.
++        data["n_keep"] = -1;
++
++        auto response = handle_completions_impl(
++            req,
++            SERVER_TASK_TYPE_COMPLETION,
++            data,
++            files,
++            TASK_RESPONSE_TYPE_OAI_CHAT,
++            session);
++
++        if (response->status == 200) {
++            stateful_chat_started = true;
++        } else if (starting) {
++            stateful_chat_started = false;
++        }
++        return response;
++    } catch (const std::exception & e) {
++        error_res->error(format_error_response(e.what(), ERROR_TYPE_INVALID_REQUEST));
++        return error_res;
++    }
++}
++
++std::unique_ptr<server_res_generator> server_routes::handle_stateful_reset(const server_http_req & req) {
++    std::lock_guard<std::mutex> lock(mutex_stateful);
++    stateful_chat_started = false;
++    return handle_slots_erase(req, 0, true);
++}
++
+ void server_routes::init_routes() {
+     // IMPORTANT: all lambda functions must start with create_response()
+     // this is to ensure that the server_res_generator can handle sleeping case correctly
+@@ -5760,6 +6057,14 @@ void server_routes::init_routes() {
+             session);
+     };
+ 
++    this->post_stateful_chat_completions = [this](const server_http_req & req) {
++        return handle_stateful_chat_completions(req);
++    };
++
++    this->post_stateful_reset = [this](const server_http_req & req) {
++        return handle_stateful_reset(req);
++    };
++
+     this->post_chat_completions_tok = [this](const server_http_req & req) {
+         return handle_count_tokens(req, TASK_RESPONSE_TYPE_OAI_CHAT);
+     };
+@@ -6321,13 +6626,14 @@ std::unique_ptr<server_res_generator> server_routes::handle_slots_restore(const
+     return res;
+ }
+ 
+-std::unique_ptr<server_res_generator> server_routes::handle_slots_erase(const server_http_req & req, int id_slot) {
++std::unique_ptr<server_res_generator> server_routes::handle_slots_erase(const server_http_req & req, int id_slot, bool stateful_reset) {
+     auto res = create_response();
+     auto & rd = res->rd;
+     {
+         server_task task(SERVER_TASK_TYPE_SLOT_ERASE);
+         task.id = rd.get_new_id();
+         task.slot_action.id_slot = id_slot;
++        task.stateful_reset = stateful_reset;
+         rd.post_task(std::move(task));
+     }
+ 
+diff --git a/tools/server/server-context.h b/tools/server/server-context.h
+index d2ae01dd64162c9d0454aa23ffc68ed2e4280fb2..7c1abe169230dcfc2d7a27e0c4218abd6b95b3b6 100644
+--- a/tools/server/server-context.h
++++ b/tools/server/server-context.h
+@@ -139,6 +139,9 @@ struct server_routes {
+     server_http_context::handler_t post_completions;
+     server_http_context::handler_t post_completions_oai;
+     server_http_context::handler_t post_chat_completions;
++    // PS5LM stateful endpoint: append each new user turn to the live slot KV cache.
++    server_http_context::handler_t post_stateful_chat_completions;
++    server_http_context::handler_t post_stateful_reset;
+     server_http_context::handler_t post_chat_completions_tok;
+     server_http_context::handler_t post_control;
+     server_http_context::handler_t post_responses_oai;
+@@ -163,6 +166,8 @@ struct server_routes {
+     json get_model_info() const;
+ 
+ private:
++    std::unique_ptr<server_res_generator> handle_stateful_chat_completions(const server_http_req & req);
++    std::unique_ptr<server_res_generator> handle_stateful_reset(const server_http_req & req);
+     std::unique_ptr<server_res_generator> handle_completions_impl(
+             const server_http_req & req,
+             server_task_type type,
+@@ -172,7 +177,7 @@ private:
+             const common_chat_session & chat_session = {});
+     std::unique_ptr<server_res_generator> handle_slots_save(const server_http_req & req, int id_slot);
+     std::unique_ptr<server_res_generator> handle_slots_restore(const server_http_req & req, int id_slot);
+-    std::unique_ptr<server_res_generator> handle_slots_erase(const server_http_req &, int id_slot);
++    std::unique_ptr<server_res_generator> handle_slots_erase(const server_http_req &, int id_slot, bool stateful_reset = false);
+     std::unique_ptr<server_res_generator> handle_embeddings_impl(const server_http_req & req, task_response_type res_type);
+     std::unique_ptr<server_res_generator> handle_count_tokens(const server_http_req & req, task_response_type res_type);
+ 
+@@ -193,6 +198,10 @@ private:
+     server_metrics cached_metrics;
+     // set when a scrape during sleep already reported the throughput buckets
+     bool           should_reset_buckets = false;
++    // One in-memory live conversation, scoped to this server instance.
++    // The actual conversation state is the KV cache in slot 0, not this flag.
++    std::mutex     mutex_stateful;
++    bool           stateful_chat_started = false;
+     // call right before sleep to update the cached responses
+     void update_cached_responses(bool is_sleeping);
+ };
+diff --git a/tools/server/server-task.h b/tools/server/server-task.h
+index 93b29eccee0782340c6a9ab980d58eac74bf078c..249e8ddb2fdfb84161f68b9fc77686fc3bba919e 100644
+--- a/tools/server/server-task.h
++++ b/tools/server/server-task.h
+@@ -153,6 +153,16 @@ struct server_task {
+ 
+     // used by parallel sampling (multiple completions from same prompt)
+     int id_parent  = -1;
++
++    // PS5LM stateful chat: these flags are consumed by server_context before
++    // slot selection. They are intentionally task-local; no transcript is
++    // persisted and the live KV cache remains the source of context.
++    bool stateful_append_prompt = false;
++    bool stateful_clear_prompt  = false;
++    bool stateful_session       = false;
++    bool stateful_reset         = false;
++    llama_tokens stateful_end_tokens;
++
+     // temporary store of child tasks for scheduling
+     // note: accessing to elements is invalid after the task is moved to server_slot
+     std::vector<server_task> child_tasks;
+diff --git a/tools/server/server.cpp b/tools/server/server.cpp
+index 12dd9bdcdf21e470b019fad80dfec82fd314b7f9..f64da0fdab4896150422e03a27584ee46970df29 100644
+--- a/tools/server/server.cpp
++++ b/tools/server/server.cpp
+@@ -274,6 +274,11 @@ int llama_server(common_params & params, int argc, char ** argv, server_child &
+     ctx_http.post("/v1/completions",           ex_wrapper(routes.post_completions_oai));
+     ctx_http.post("/chat/completions",         ex_wrapper(routes.post_chat_completions));
+     ctx_http.post("/v1/chat/completions",      ex_wrapper(routes.post_chat_completions));
++    // PS5LM stateful chat keeps one live conversation in the server's KV cache.
++    // Clients send the normal OpenAI messages array; after the first request the
++    // handler consumes only the newest user turn.
++    ctx_http.post("/v1/stateful/chat/completions", ex_wrapper(routes.post_stateful_chat_completions));
++    ctx_http.post("/v1/stateful/reset",           ex_wrapper(routes.post_stateful_reset));
+     ctx_http.post("/v1/chat/completions/control", ex_wrapper(routes.post_control));
+     ctx_http.post("/v1/responses",             ex_wrapper(routes.post_responses_oai));
+     ctx_http.post("/responses",                ex_wrapper(routes.post_responses_oai));

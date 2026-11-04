@@ -1,0 +1,60 @@
+# Build Script Reconciliation — 2026-11-04
+
+## Source evidence
+
+scripts/build-llama.sh lines 24-32:
+- Checks whether each patch can be reversed.
+- Skips a patch only when reverse-check succeeds.
+- Otherwise attempts forward application.
+- Under set -e, a failed forward application stops the script.
+
+Original scripts/build-app.sh line 61:
+- Used the same reverse-check-then-apply approach.
+
+Current modified scripts/build-app.sh lines 60-66:
+- Checks forward applicability.
+- Applies when forward-check succeeds.
+- Silently skips when forward-check fails.
+
+## Patch 0010 observations
+
+Pinned llama.cpp baseline:
+04f7226a2c12c7f382c545a6db5a034266aa53cb
+
+Observed tests:
+- Forward check against clean pinned baseline: PASS.
+- Forward check against current modified working tree: FAIL.
+- Reverse check against current modified working tree: FAIL.
+
+The baseline check used --cached --check. It did not modify the
+submodule index.
+
+## Assessment
+
+The modified build-app logic cannot distinguish an already-applied
+patch from an incompatible or partially applied patch. It can therefore
+silently skip a required patch.
+
+The build-llama logic is stricter and will fail when neither reverse
+nor forward application succeeds.
+
+The current modified submodule tree and patch series have not yet been
+reconciled into one verified build path.
+
+## Status
+
+Confirmed: the two scripts have different patch-application behaviour.
+Confirmed: patch 0010 applies to the clean pinned baseline.
+Confirmed: neither forward nor reverse check succeeds against the
+current modified working tree.
+
+Not established:
+- Whether every change from patch 0010 is preserved in the evolved
+  working-tree overlay.
+- Whether the modified build-app logic was an intentional compatibility
+  workaround.
+- Whether the captured overlay builds successfully.
+
+No source edits, build, or runtime test were performed during this audit.
+
+Do not treat this snapshot as build-verified.

@@ -1,0 +1,34 @@
+Excluded from active source snapshot.
+Files are left untouched in the working checkout.
+
+Unidentified zero-byte parent-root files:
+0. | size=0 | mode=644
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0.
+= | size=0 | mode=644
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  =
+content | size=0 | mode=644
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  content
+first | size=0 | mode=644
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  first
+tokens | size=0 | mode=644
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  tokens
+
+Untracked backup files under llama.cpp:
+third_party/llama.cpp/tools/server/server-context.cpp.e02_logs.bak | size=315305 | mode=644
+0019733203b33cf272bec8f2fb5b10b814e7e353ea50df4d624f9e1d4e460bd2  third_party/llama.cpp/tools/server/server-context.cpp.e02_logs.bak
+third_party/llama.cpp/tools/server/server-context.cpp.e02_macrofix.bak | size=320520 | mode=644
+155418c16bb1698b96c5bf27e719f6fec868dc9e832cf3f5270f727fc61df0f1  third_party/llama.cpp/tools/server/server-context.cpp.e02_macrofix.bak
+third_party/llama.cpp/tools/server/server-context.cpp.e02_p1.bak | size=318889 | mode=644
+e8747ca3eaf5601a5e083beb1fb08d38c064017b1b658f983948cd38a0b3055d  third_party/llama.cpp/tools/server/server-context.cpp.e02_p1.bak
+third_party/llama.cpp/tools/server/server-context.cpp.e02_p2.bak | size=320306 | mode=644
+5a75830089350c936bd2142d57554625ae09f4604659316cc3640dc31bb5ad85  third_party/llama.cpp/tools/server/server-context.cpp.e02_p2.bak
+third_party/llama.cpp/tools/server/server-context.cpp.e02_p3.bak | size=315545 | mode=644
+c6946f116dfec6222b45ad8f466d8b9d2c834b994d1414ec47ab98b30feecdaf  third_party/llama.cpp/tools/server/server-context.cpp.e02_p3.bak
+third_party/llama.cpp/tools/server/server-context.cpp.e02_sink.bak | size=315477 | mode=644
+5a2dc058329c2112727d2cd05897b1faee34c695519ae8e26650c3367688c9c2  third_party/llama.cpp/tools/server/server-context.cpp.e02_sink.bak
+third_party/llama.cpp/tools/server/server-context.cpp.errata02.bak | size=318889 | mode=644
+e8747ca3eaf5601a5e083beb1fb08d38c064017b1b658f983948cd38a0b3055d  third_party/llama.cpp/tools/server/server-context.cpp.errata02.bak
+third_party/llama.cpp/tools/server/server-task.h.e02_p1.bak | size=21739 | mode=644
+ef71c251801ed0ef05b6121294c3c383e790433a5f921bf55e80ded5f2a979bb  third_party/llama.cpp/tools/server/server-task.h.e02_p1.bak
+third_party/llama.cpp/tools/server/server-task.h.errata02.bak | size=21739 | mode=644
+ef71c251801ed0ef05b6121294c3c383e790433a5f921bf55e80ded5f2a979bb  third_party/llama.cpp/tools/server/server-task.h.errata02.bak

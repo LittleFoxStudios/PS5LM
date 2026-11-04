@@ -1,0 +1,15 @@
+4006a56cbcd008fa36728d789449e4fc460750ed2cd5dd07018e370c302378cd  snapshot-artifacts/2026-11-04/BUILD-RECONCILIATION.txt
+e1241dc649ff8cebb37da7d098719360ffb040f1028e1412200f96439e1b52a0  snapshot-artifacts/2026-11-04/EXCLUDED-INVENTORY.txt
+30cb535a087896aa613b544587a8d8fda220bb05fca35fb2658d18fbac27176a  snapshot-artifacts/2026-11-04/MANIFEST.txt
+4ff0b88318f95d6b7ac49fa1078364e1e5ae7009af53010ed40e1eb0a3e05ff3  snapshot-artifacts/2026-11-04/README.md
+b621669acfde6d2c8b985dd335ce0cef67853c37f33464468c6f6b828637c36b  snapshot-artifacts/2026-11-04/e2e/ps5lm-e2e-standalone.mjs
+757a675847ae5ab5487e152596f5abe91aa7c5322f9c86df6e2d995a856151c7  snapshot-artifacts/2026-11-04/llama.cpp-diff-stat.txt
+5707a63d7bd669bd8cd6f801ff66f0f9207138b8575cd72425c5181d9e7d5817  snapshot-artifacts/2026-11-04/llama.cpp-tracked-changes.txt
+9f9b5184a4bd1c6025795f7c1956850b0aefe4a67bd0052fd4bcb818b1eeec6b  snapshot-artifacts/2026-11-04/llama.cpp-untracked/tools/server/server-introspect.cpp
+e37f697e13460906b0ce44dcc9ab8c3371f3ed7b9a6acc6d5a7831c470191c08  snapshot-artifacts/2026-11-04/llama.cpp-untracked/tools/server/server-introspect.h
+b64801dbeb4900ebee534359efb18f18f157227c97b826760bb01927fd003f0b  snapshot-artifacts/2026-11-04/llama.cpp-whitespace-check.txt
+ef89edbee460d7b7c451931e4c223a3b6d5a16751eea5932ff71710f161c8299  snapshot-artifacts/2026-11-04/llama.cpp-working-tree.patch
+774301b704354b2bbbddd6ccab53854d20ba62992f759d616e0dca5aa7dbe36b  snapshot-artifacts/2026-11-04/parent-build-app.patch
+c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431  snapshot-artifacts/2026-11-04/parent-whitespace-check.txt
+29be87f25c7a7ad5c3a4c5754233a9a8de4c96724ecc2b3aa73cc9f44cbb8e17  scripts/build-app.sh
+0cdc8dde67d92f6fea007bd4552e62030c70bfa16aff9aedd4da901c827886a3  patches/0010-stateful-chat-kv-append.patch

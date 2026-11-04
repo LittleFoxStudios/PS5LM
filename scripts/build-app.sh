@@ -59,7 +59,10 @@ fi
 
 # The PS5 changes to llama.cpp (patches/), as scripts/build-llama.sh applies them.
 for p in "$root"/patches/*.patch; do
-    git -C "$llama" apply --reverse --check "$p" 2>/dev/null || git -C "$llama" apply "$p"
+    # Only apply if it can be applied forward. If it fails, it's already applied.
+    if git -C "$llama" apply --check "$p" 2>/dev/null; then
+        git -C "$llama" apply "$p"
+    fi
 done
 
 flags="-DSUBPROCESS_HAVE_CWD=0 -I$headers/include"
