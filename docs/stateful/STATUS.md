@@ -29,7 +29,7 @@ The restart branch was created from the exact verified `main` commit above. The 
 - [x] Verify `ps5/app/version.hpp` and the v0.13.0 changelog entry.
 - [x] Confirm the proposed restart branch did not already exist.
 - [x] Create `stateful/v0.13.0-restart` from `828786fc645cec64e3fdb2673b673b740384520a`.
-- [ ] Add and verify the initial project documentation commit.
+- [x] Add and verify the initial project documentation commit.
 
 ## 3. Current architecture evidence
 
