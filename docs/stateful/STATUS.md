@@ -173,6 +173,24 @@ The required installable WP0 destination for the icon is:
 
 The SVG is the source artwork; it must be rendered and converted to the appropriate PS5 DDS format for `sce_sys/pic1.dds`. Do not rename the SVG to `.dds`. The exact conversion settings should be verified against the PS5 title tooling/build conventions before packaging. `pic0.dds` is the selection background and is optional for the immediate WP0 test unless the owner later requests it.
 
+### 6.1.1 Read-only source audit (2026-12-28)
+
+The owner ran a read-only audit from the WP0 WSL checkout and confirmed:
+
+| Source | Format / dimensions | SHA-256 |
+|---|---|---|
+| Production icon `/mnt/d/CODEX/PS5LM/ps5/app/sce_sys/icon0.png` | PNG, 512×512, RGB | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
+| WP0 icon `ps5/app/sce_sys/icon0.png` | PNG, 512×512, RGB | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
+| Branded SVG `/mnt/d/CODEX/PS5LM/brand/ps5lm-background.svg` | SVG viewBox `0 0 3840 2160` | `284019ca509227e7b02802926dc699a52f0f141ced16b13857ff98b5a0fe1c66` |
+
+The production and WP0 icon files are byte-for-byte identical. The WP0 source icon is therefore suitable for staging at `PPSA99576/sce_sys/icon0.png`.
+
+The named PATH probe checked `magick`, `convert`, `ffmpeg`, `texconv`, and `ddsconv`; it found only `/usr/bin/ffmpeg`. This is a limited PATH check, not proof that no other conversion utilities are installed elsewhere.
+
+The generic `third_party/ps5-homebrew-ui/sce_sys/pic1.dds` reference was identified as 3840×2160 DXGI `BC7_UNORM`. The generic UI and PS5_Vulkan DDS candidates have different hashes; neither is the selected PS5LM branded artwork.
+
+Microsoft DirectXTex `texconv` documents BC7 DDS output (for example, `texconv -f BC7_UNORM -y input.png`; see [Texconv usage](https://github.com/microsoft/DirectXTex/wiki/texconv)). The branded SVG still requires a separate SVG-to-raster rendering step before BC7 compression. The exact mip-count, color-space, alpha, and DDS-header settings are not yet established against the known PS5 reference asset. Do not package a DDS until those properties are verified.
+
 The generic artwork candidates in `third_party/ps5-homebrew-ui/sce_sys/` and `.deps/src/PS5_Vulkan/sce_sys/` have different hashes and are not the chosen PS5LM branded splash source. Do not substitute them for `ps5lm-background.svg`.
 
 ### 6.2 Build-script packaging requirement
