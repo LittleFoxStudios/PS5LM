@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Complete the first 65,536-token seq0 prefill, then verify the remaining prefill/generation/clone-isolation stages; only then begin the full WP0 matrix  
-**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The second PS5 run has now passed model loading and 65,536-token context initialization; the first 65,536-token seq0 prefill was still in progress at the latest supplied event. Sequence cloning, generation completion, rollback isolation, and the full test matrix remain unverified. Production Stateful integration remains unauthorized.
+**Current gate:** Finish the first 65,536-token generation and verify committed-sequence integrity, working-sequence removal, and rollback; only then begin the full WP0 matrix  
+**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The second PS5 run passed model loading, 65,536-token context initialization, seq0 prefill, clone-stage execution, M4 prefill, and first decode. Generation was still in progress in the latest supplied log. Committed-sequence integrity, working-sequence removal, rollback result, and the full test matrix remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -170,7 +170,34 @@ The next recorded phase was `during_seq0_prefill`, with `ctx_tier=65536` and `ou
 
 At `after_ctx_init`, telemetry reported `dm_largest_free_block_bytes=4607442944`, `vk_free=0`, `vk_total=13086228480`, and `cpu_free=2291924992`. These are recorded as raw instrumentation values only; they do not by themselves prove total GPU allocation stability. At the latest supplied prefill event, `dm_largest_free_block_bytes=4452253696`. RADV-internal/out-of-scheduler Kpool allocations remain outside complete instrumentation.
 
-**Current interpretation:** Model load and 65K context initialization are confirmed successes. The log has not yet shown completion of seq0 prefill; no generation result, sequence clone, working-sequence removal, rollback, or committed-sequence isolation result has been supplied. Do not mark the sequence-clone feasibility test as passed and do not launch the full matrix yet.
+**Current interpretation:** Model load and 65K context initialization are confirmed successes. The latest log now also confirms seq0 prefill completion, that the clone stage returned to the harness (`after_clone`), M4 prefill completion, and first decode. Generation was in progress. The supplied llama-log events during generation show `is_alloc_fail=false`, `is_dev_loss=false`, and `is_graph_err=false`. MoE `shadow-live` profiling messages are diagnostic telemetry and are not, by themselves, errors.
+
+The `after_clone` marker is evidence that execution passed the clone step, but it does not by itself prove committed-sequence isolation. No generation-complete marker, output-length confirmation, working-sequence cleanup result, rollback assertion, or committed-sequence integrity assertion has yet been supplied. Do not mark the sequence-clone feasibility test as passed and do not launch the full matrix yet.
+
+### 4.7 First 64K sequence-clone flow (run ID `wp0-rev3.2`, 2026-12-28)
+
+The owner supplied the continuing `wp0-events.jsonl` output. The event sequence demonstrates that WP0 progressed through the first committed-sequence / temporary-M4 workflow at `ctx_tier=65536`, `out_tier=8192`:
+
+| Event / phase | elapsed_us | Interpretation |
+|---|---:|---|
+| `after_seq0_prefill` | 670,299,942 | Committed sequence 0 prefill completed |
+| `after_clone` | 679,304,032 | Clone stage returned to the harness |
+| `during_m4_prefill` | 684,989,682 | Temporary M4 prefill began |
+| `after_m4_prefill` | 689,732,717 | Temporary M4 prefill completed |
+| `after_first_decode` | 690,105,741 | First decode completed |
+| `during_gen` | 691,746,038 onward | Generation was in progress |
+
+The first seq0 prefill completed roughly 289.7 seconds after the `after_ctx_init` event. The clone-stage marker appeared about 9.0 seconds after seq0 prefill completion. The M4 prefill and first decode then completed, and generation entered its active phase.
+
+The generation log included MoE cache `shadow-live` diagnostics, with profiling copy counts increasing from 36,000 to 50,400 in the displayed portion. The shown llama-log records continued to report `is_alloc_fail=false`, `is_dev_loss=false`, and `is_graph_err=false`. These profiling metrics should be retained for later analysis but are not an error indication by themselves.
+
+Memory telemetry in the displayed generation records reported:
+- `dm_largest_free_block_bytes=4406116352` (approximately 4.10 GiB).
+- `dm_valid=true`, `vk_valid=true`, and `cpu_valid=true`.
+- `vk_free=0` with `vk_total=13086228480`; interpret this as the instrumentation's reported value only, not proof of total GPU allocation stability.
+- `moe_actual_alloc_bytes=UNVERIFIED` remains the effective-config declaration.
+
+**Current result:** The first 64K seq0 prefill, clone-stage call, M4 prefill, and first decode have all been reached. Generation completion is not yet shown. This does not yet prove working-sequence deletion, committed-sequence unchanged, rollback correctness, repeatability, or total GPU memory stability.
 
 ## 5. Configuration to preserve
 
@@ -281,8 +308,9 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Verify staged asset hashes and DDS header properties | Complete |
 | P0 | Rebuild WP0 and verify complete package / `BUILD_EXIT=0` | Complete |
 | P0 | Preserve the current run's logs before any future relaunch because the harness opens logs in write/truncate mode | Pending |
-| P0 | Verify completion of the 65,536-token seq0 prefill and capture its pass/failure result | In progress |
-| P0 | Verify generation, sequence clone, working-sequence cleanup, and committed-sequence isolation on the initial case | Not started |
+| P0 | Complete the first 65,536-token generation and capture the completion/output result | In progress |
+| P0 | Verify committed sequence 0 is unchanged after working-sequence generation | Pending |
+| P0 | Verify working-sequence removal and rollback/cleanup assertions | Pending |
 | P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
