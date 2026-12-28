@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Finish the first 65,536-token generation and verify committed-sequence integrity, working-sequence removal, and rollback; only then begin the full WP0 matrix  
-**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The second PS5 run passed model loading, 65,536-token context initialization, seq0 prefill, clone-stage execution, M4 prefill, and first decode. Generation was still in progress in the latest supplied log. Committed-sequence integrity, working-sequence removal, rollback result, and the full test matrix remain unverified. Production Stateful integration remains unauthorized.
+**Current gate:** Preserve the completed first 64K transaction evidence, resolve the follow-on prefill state, then proceed through the remaining context/output/M4 matrix and lifecycle tests  
+**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The second PS5 run completed one 65,536-context / 8,192-output / 1,024-token-M4 transaction with `ok=true`: 8,192 tokens generated, clone-equivalence check passed, committed seq0 tensor/fingerprint/Kpool comparisons matched, and working seq1 was empty after cleanup. This is a successful first transaction, not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -170,9 +170,9 @@ The next recorded phase was `during_seq0_prefill`, with `ctx_tier=65536` and `ou
 
 At `after_ctx_init`, telemetry reported `dm_largest_free_block_bytes=4607442944`, `vk_free=0`, `vk_total=13086228480`, and `cpu_free=2291924992`. These are recorded as raw instrumentation values only; they do not by themselves prove total GPU allocation stability. At the latest supplied prefill event, `dm_largest_free_block_bytes=4452253696`. RADV-internal/out-of-scheduler Kpool allocations remain outside complete instrumentation.
 
-**Current interpretation:** Model load and 65K context initialization are confirmed successes. The latest log now also confirms seq0 prefill completion, that the clone stage returned to the harness (`after_clone`), M4 prefill completion, and first decode. Generation was in progress. The supplied llama-log events during generation show `is_alloc_fail=false`, `is_dev_loss=false`, and `is_graph_err=false`. MoE `shadow-live` profiling messages are diagnostic telemetry and are not, by themselves, errors.
+**Current interpretation:** The latest scratch capture `LittleFoxStudios/GPT/SCRATCH/T3.md` includes the terminal `tx` record for the first transaction. This supersedes the earlier interpretation that generation completion and isolation were still unknown. The transaction reports `ok=true`, `reason=""`, `req_toks=8192`, `gen_toks=8192`, `dst_clone_equiv_ok=true`, `seq0_tensor_match=true`, `seq0_fp_match=true`, `seq0_kpool_match=true`, `seq1_refreshed_ok=true`, and `seq1_empty=true`. The first 64K / 8K-output / M4-1K transaction therefore passes its own generation, clone-equivalence, committed-sequence preservation, and working-sequence cleanup checks.
 
-The `after_clone` marker is evidence that execution passed the clone step, but it does not by itself prove committed-sequence isolation. No generation-complete marker, output-length confirmation, working-sequence cleanup result, rollback assertion, or committed-sequence integrity assertion has yet been supplied. Do not mark the sequence-clone feasibility test as passed and do not launch the full matrix yet.
+This is a pass for the first transaction only. The complete WP0 feasibility objective is not yet passed: the 16 context/output/M4 combinations and 40 lifecycle cycles remain unrun, total GPU allocation stability is explicitly `UNVERIFIED`, and APR hardware activity is still unverified. A subsequent `during_seq0_prefill` event appears after the successful `tx` record (same run ID, ctx 65536, output tier 8192, cycle -1); the supplied scratch ends during that follow-on prefill. Its purpose/terminal result is not yet identified and must be observed before deciding whether the harness is starting another smoke/diagnostic pass or continuing an internal stage.
 
 ### 4.7 First 64K sequence-clone flow (run ID `wp0-rev3.2`, 2026-12-28)
 
@@ -197,7 +197,46 @@ Memory telemetry in the displayed generation records reported:
 - `vk_free=0` with `vk_total=13086228480`; interpret this as the instrumentation's reported value only, not proof of total GPU allocation stability.
 - `moe_actual_alloc_bytes=UNVERIFIED` remains the effective-config declaration.
 
-**Current result:** The first 64K seq0 prefill, clone-stage call, M4 prefill, and first decode have all been reached. Generation completion is not yet shown. This does not yet prove working-sequence deletion, committed-sequence unchanged, rollback correctness, repeatability, or total GPU memory stability.
+**Current result (updated from T3.md):** One 64K / 8,192-output / 1,024-token-M4 transaction completed successfully. Its transaction summary reports clone time 17,197 µs, M4 prefill 6,264,849 µs, first-token latency 359,148 µs, combined time 6.6412 s, cleanup time 16,642 µs, diagnostic pre-hash 4,531,172 µs, and diagnostic post-hash 4,630,667 µs. The summary asserts clone equivalence, seq0 tensor/fingerprint/Kpool equality, seq1 refreshed and empty after cleanup, required Kpool M4 layout/stale-clean/by-order/contiguous checks, `dm_ok=true`, `latency_ok=true`, `zero_alloc_fail=true`, and `ok=true`.
+
+Memory/allocator summary: 162 DM samples, zero invalid samples, minimum/end DM largest-free-block metric 4,406,116,352 bytes, `dm_ok=true`; scheduler size-change delta 0; graph alloc/free deltas 0; graph peak 74,052,648 bytes. Crucially, the transaction explicitly reports `total_gpu_alloc_stability=UNVERIFIED`; do not reinterpret callback/graph telemetry as proof of total GPU stability or APR activity.
+
+### 4.8 First transaction summary — PASS (T3.md, run ID `wp0-rev3.2`, 2026-12-28)
+
+The owner linked `LittleFoxStudios/GPT/SCRATCH/T3.md`. The GitHub file contains a process snapshot showing WP0 PID 183, 14 threads, `WCHAN=-`, followed by the event log and this terminal transaction summary:
+
+| Field | Observed value |
+|---|---:|
+| Context tier | 65,536 |
+| Requested output / generated tokens | 8,192 / 8,192 |
+| M4 input | 1,024 tokens |
+| Clone duration | 17,197 µs (17.197 ms) |
+| M4 prefill | 6,264,849 µs (6.265 s) |
+| First-token latency | 359,148 µs (359.148 ms) |
+| Combined time | 6.6412 s |
+| Working-sequence cleanup | 16,642 µs (16.642 ms) |
+| Diagnostic pre-hash / post-hash | 4,531,172 / 4,630,667 µs |
+| Transaction result | `ok=true`, empty reason |
+
+The transaction assertions all passed:
+- `dst_clone_equiv_ok=true`.
+- `seq0_tensor_match=true`, `seq0_fp_match=true`, and `seq0_kpool_match=true` — committed sequence 0 matched across all three diagnostics after temporary generation.
+- `seq1_refreshed_ok=true` and `seq1_empty=true` after cleanup.
+- Kpool cleanup: post-index min/max `-1/-1`, stale count 0.
+- M4 Kpool layout checks: present, stale-clean, by-order, and contiguous all true.
+- `latency_ok=true` and `zero_alloc_fail=true`.
+
+Memory / allocation telemetry in this transaction:
+- DM samples: 162; invalid samples: 0.
+- Minimum and end DM largest-free-block metric: 4,406,116,352 bytes; `dm_ok=true`.
+- Scheduler callback registered; scheduler size-change delta: 0.
+- Reallocation callback delta: 74 (backend 2, graph 2).
+- Graph alloc/free deltas: 0/0; graph peak: 74,052,648 bytes.
+- **`total_gpu_alloc_stability=UNVERIFIED`** remains explicitly unverified. This test must not be described as proving total GPU allocation stability.
+
+**Assessment:** The first 64K / 8K-output / M4-1K smoke transaction is a pass for generation, clone equivalence, committed-sequence preservation as measured by tensor/fingerprint/Kpool equality, and working-sequence cleanup. It does not establish completion of the planned 16-case parameter matrix or 40 lifecycle cycles. APR hardware activity remains a separate unverified question; MoE streaming/profile diagnostics are not evidence of APR DMA.
+
+After the `tx` summary, the scratch log shows new `during_seq0_prefill` memory events at `elapsed_us=876168312`, `883170722`, `889682097`, and `896351971`, still at context 65,536, output tier 8,192, cycle -1. The scratch capture ends during this subsequent prefill. Record its final result and establish its purpose before treating the run as completely idle or advancing the test matrix.
 
 ## 5. Configuration to preserve
 
@@ -308,16 +347,17 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Verify staged asset hashes and DDS header properties | Complete |
 | P0 | Rebuild WP0 and verify complete package / `BUILD_EXIT=0` | Complete |
 | P0 | Preserve the current run's logs before any future relaunch because the harness opens logs in write/truncate mode | Pending |
-| P0 | Complete the first 65,536-token generation and capture the completion/output result | In progress |
-| P0 | Verify committed sequence 0 is unchanged after working-sequence generation | Pending |
-| P0 | Verify working-sequence removal and rollback/cleanup assertions | Pending |
+| P0 | Complete the first 64K / 8K / M4-1K transaction | Complete — `ok=true` |
+| P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
+| P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
+| P0 | Identify and capture the terminal result of the follow-on seq0 prefill visible after the first `tx` record | In progress |
 | P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
 | P1 | Establish APR hardware activity separately from MoE streaming | Unverified |
 
-Model loading and 65,536-token context initialization have now succeeded. Do not start the full test matrix until the initial prefill, generation, sequence clone, cleanup, and committed-sequence isolation checks have passed. Preserve the current logs before another launch.
+The first 64K / 8K / M4-1K transaction now passes its generation, clone-equivalence, seq0 preservation, and seq1 cleanup assertions. Do not mark the overall WP0 study complete or start unrelated tests: preserve the current logs, identify the follow-on prefill result, and then continue the planned 16-case matrix and 40 lifecycle cycles. Total GPU allocation stability and APR activity remain separate unverified gates.
 
 ## 8. Execution boundary
 
