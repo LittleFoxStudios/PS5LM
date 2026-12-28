@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Deploy the corrected WP0 build with required title assets, then verify successful model loading on PS5  
-**Implementation status:** The low-level MoE CPU expert override is implemented in the local WP0 harness and a new PS5 build was packaged. The corrected build has not yet been confirmed through a second PS5 model-load run. Production Stateful integration remains unauthorized.
+**Current gate:** Preserve the previous PS5 logs, deploy the fully packaged WP0 title `PPSA99576`, then verify successful model loading on PS5  
+**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented in the local WP0 harness. The latest WP0 build completed with exit code 0 and packaged the required icon and splash DDS with verified hashes. The corrected build has not yet been confirmed through a second PS5 model-load run. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -56,6 +56,10 @@ WP0 harness/build/runtime work is authorized by `docs/stateful/DESIGN/WP0_CODEX_
 - [x] Review the targeted source diff; the reported diff check was clean and showed only the intended override addition.
 - [x] Rebuild and package the WP0 PS5 title after that source correction.
 - [x] Confirm the newly generated artifact hashes against the build output.
+- [x] Update the WP0 build script to stage mandatory `icon0.png` and selected prebuilt `pic1.dds` after title-directory recreation.
+- [x] Validate the splash DDS header (DX10 / DXGI 98, 3840×2160, one mip) during packaging.
+- [x] Rebuild WP0 with the asset-staging change; capture and verify `BUILD_EXIT=0`.
+- [x] Verify the staged icon and splash SHA-256 values match their audited sources.
 
 ## 4. WP0 runtime diagnosis and correction
 
@@ -131,9 +135,22 @@ Reported SHA-256 values after the CPU override build:
 | `eboot.bin` | `96fc83d5b74fe33bc410d33fabe277ca987e0a56f883962ae4605e34fbb69372` |
 | `sce_module/libc.prx` | `e6ff45d16adf687855cc3b33b0c8a4132b6504360b221e0a34c7e99fb3ba0036` |
 
-The user independently checked the hashes against the build output. The build emitted compiler warnings but no reported compile/link errors; the shell command used to print `PIPESTATUS` did not reliably preserve the pipeline's exit status, so do not treat that printed status as an independently verified exit code.
+The first CPU-override build emitted compiler warnings and packaged the executable; the later asset-enabled rebuild reported **8 compiler warnings**, no reported compile/link errors, and a correctly captured `BUILD_EXIT=0`. The final build completed signing and packaging successfully.
 
-The staged title currently contains `eboot.bin`, `sce_module/libc.prx`, and `sce_sys/param.json`. It does not yet contain the required `sce_sys/icon0.png` or the branded `sce_sys/pic1.dds`.
+The asset-enabled rebuild reported these SHA-256 values:
+
+| Artifact | SHA-256 |
+|---|---|
+| `llvm-pie.elf` | `020c81d9042c3fda475585973793f75d800edbb29ba2bba03d4c1d389f43c86e` |
+| `eboot.elf` | `ba5226030725a0556a08a2923b26d3eea39dd9326c642da3d87c39d24e4aeabf` |
+| `eboot.bin` | `96fc83d5b74fe33bc410d33fabe277ca987e0a56f883962ae4605e34fbb69372` |
+| `sce_module/libc.prx` | `e6ff45d16adf687855cc3b33b0c8a4132b6504360b221e0a34c7e99fb3ba0036` |
+| `sce_sys/icon0.png` | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
+| `sce_sys/pic1.dds` | `3c3ad6e69c1689a61aeff3833dedd7395bed229710a06d0220e1c5b892535850` |
+
+The user verified the final staging directory contains `icon0.png` (512×512 RGB PNG), `param.json`, and `pic1.dds` (3840×2160 BC7 DDS). The build-script copy checks and DDS header validation both passed. The icon and splash staged hashes exactly match their audited source hashes.
+
+The latest package is therefore complete with respect to the required title assets. The PS5 runtime has not yet been retested with this build; successful model loading remains unverified.
 
 ## 5. Configuration to preserve
 
@@ -214,23 +231,23 @@ The previous Compressonator/BC7 encoder investigation is superseded. No encoder 
  
 ### 6.2 Build-script packaging requirement
 
-The WP0 build script currently deletes and recreates the title staging directory with:
+The WP0 build script still deletes and recreates the title staging directory with:
 
 ```bash
 rm -rf -- "$app"
 mkdir -p "$app/sce_sys" "$app/sce_module"
 ```
 
-It then stages the executable, parameter JSON, and `libc.prx`, but does not copy the icon or splash artwork. Consequently, manually adding assets to the staged title directory is not durable across rebuilds.
+Immediately after recreating the directories, the script now:
+1. Requires `$root/ps5/app/sce_sys/icon0.png` and copies it to `$app/sce_sys/icon0.png`.
+2. Requires `$root/third_party/ps5-homebrew-ui/sce_sys/pic1.dds` and copies it directly to `$app/sce_sys/pic1.dds`.
+3. Compares staged and source files byte-for-byte.
+4. Validates the DDS file size, DX10 header, 3840×2160 dimensions, DXGI format 98, and one mip level.
+5. Prints the staged asset hashes.
 
-The next packaging change must:
-1. Copy `$root/ps5/app/sce_sys/icon0.png` into `$app/sce_sys/icon0.png`.
-2. Copy `$root/third_party/ps5-homebrew-ui/sce_sys/pic1.dds` directly into `$app/sce_sys/pic1.dds`.
-3. Leave `pic0.dds` out unless explicitly requested.
-4. Fail the build if either required source asset is missing or the staged icon/DDS is absent.
-5. Verify source/staged hashes and the DDS dimensions, DX10 header, DXGI format 98, and one-mip setting before installation.
+The local script passed `bash -n`; the exact diff showed only the intended asset-staging block. The subsequent full WP0 build completed with `BUILD_EXIT=0` and produced the verified title assets listed above.
 
-This is a WP0-only build-script change. It must not alter production source, production title `PPSA99575`, or llama.cpp.
+This is a WP0-only local source change. It must not alter production source, production title `PPSA99575`, or llama.cpp. The local WP0 source remains unpublished; the GitHub checkpoint is documentation-only.
 
 ### 6.3 GUI restoration
 
@@ -240,13 +257,10 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 
 | Priority | Item | Status |
 |---|---|---|
-| P0 | Stage mandatory branded `icon0.png` in the WP0 title package | Pending |
-| P0 | Stage mandatory `icon0.png` and selected prebuilt `pic1.dds` after title-directory recreation | Pending |
-| P0 | Verify staged icon/DDS hashes and DDS header properties before installation | Pending |
-| P0 | Stage selected prebuilt `pic1.dds` directly into the WP0 title package | Pending |
-| P0 | Update WP0 build script to stage both assets after recreating title directory | Pending |
-| P0 | Verify complete staged package and hashes before installation | Pending |
-| P0 | Preserve current PS5 logs before the next run because the harness opens logs in write/truncate mode | Pending |
+| P0 | Stage mandatory `icon0.png` and selected prebuilt `pic1.dds` during every WP0 build | Complete |
+| P0 | Verify staged asset hashes and DDS header properties | Complete |
+| P0 | Rebuild WP0 and verify complete package / `BUILD_EXIT=0` | Complete |
+| P0 | Preserve previous PS5 logs before the next run because the harness opens logs in write/truncate mode | Pending |
 | P0 | Deploy only title `PPSA99576` and verify `after_model_load` / successful model initialization | Pending |
 | P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
