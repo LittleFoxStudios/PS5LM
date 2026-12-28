@@ -20,7 +20,8 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 
 - PHASE_0.3-0.11_SYNTHESIS.md — consolidated source-level findings on internal sequence capacity, unified KV, idle-slot caching, Qwen4 Kpool clone risks, queue concurrency, sequence identity, token-exact output and recovery constraints. It does not claim runtime validation.
 - PHASE_1_IMPLEMENTATION_SPEC.md (in docs/stateful/) — detailed WP1–WP7 implementation proposal and acceptance gates. It is a specification for independent review, not implementation approval.
+- WP0_T5_IMPLEMENTATION_REVIEW.md — T5 source-review checkpoint: improvements confirmed, remaining blockers, validation limits, and Gemini's next read-only review scope.
 
 ## Next review
 
-Submit PHASE_1_IMPLEMENTATION_SPEC.md and the relevant source/report set to Gemini for independent read-only review. Gemini's review is not GitHub verification. ChatGPT and the project owner independently verify repository facts and reconcile the technical findings before any implementation approval.
+Submit the T5 package in LittleFoxStudios/GPT/SCRATCH/T5/wp0_harness to Gemini for independent read-only adversarial review. Gemini has no GitHub access; do not treat her claims about branches, commits, or remote state as verified. ChatGPT and the project owner independently verify repository facts and reconcile findings before authorizing targeted edits. Do not build or launch WP0 until the remaining blockers are closed.
