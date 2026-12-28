@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Implement the owner-approved reproducible WP0 build manifest and deterministic `--wp0-single-tx` mode in the candidate checkout `D:\\CODEX\\PS5LM-wp0`; run regression tests and a controlled local build. Produce the diff, manifest and artifact hashes for review. Do not install or launch on PS5 until the owner reviews the results. Rev3.2 deployed-source identity remains UNVERIFIED.  
+**Current gate:** Review the complete 808-line C++ diff and build-script diff, then obtain a working Linux/WSL PS5 SDK environment with the original llama.cpp submodule inputs preserved. Run a real cross-build, compiled regression tests, and real manifest/artifact verification. Review all evidence before any PS5 installation or launch. The current Windows changes have only passed static/Python/mock checks; Rev3.2 deployed-source identity remains UNVERIFIED.  
 **Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4's follow-on pass is explained by Gemini's audit as the next intended M4=4,096 sweep transaction; it reached generation and was stopped by the owner before a terminal result was captured. The automatic matrix execution is expected, not an accidental loop. No dedicated one-shot mode was found in the audited staging source. WP0 remains stopped. The source audit was performed against a Windows staging copy and has not yet been reconciled with the Linux checkout/build source used for the installed title. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
@@ -479,7 +479,7 @@ Since historical Rev3.2 provenance cannot currently be reconstructed, make the n
 
 This is a provenance requirement for the **next** build; it does not retroactively verify Rev3.2.
 
-**Status:** Source/build identity reconciliation is complete as far as available evidence permits, with all Linux/deployed identity verdicts remaining UNVERIFIED. WP0 remains stopped. No source changes, builds, app launches, or production integration are authorized by this checkpoint.
+**Status:** Source/build identity reconciliation is complete as far as available evidence permits, with all Linux/deployed identity verdicts remaining UNVERIFIED. WP0 remains stopped. The owner has authorized WP0 source changes and local build/test work in the candidate checkout. The reported implementation is present only in the Windows staging checkout; real cross-build and runtime verification remain blocked. PS5 deployment/launch and production integration are not authorized.
 
 
 ### 4.13 Owner approval — reproducible WP0 baseline and deterministic one-shot implementation (2026-12-28)
@@ -548,6 +548,86 @@ The owner explicitly approved:
 - Build/test artifacts may be generated only in the WP0 checkout's dedicated output directory. The PS5 app remains stopped; no install or launch is part of this approval.
 
 **Approval status:** Owner-approved implementation scope. This authorizes source changes and local WP0 build/test work within the above boundaries. It does not authorize deployment/launch on the PS5, production integration, changes to the production checkout/title, or any destructive Git cleanup. Before any PS5 launch, report the source diff, manifest, build results, artifact hashes, and regression evidence for owner review.
+
+
+### 4.14 Approved implementation delivered in Windows staging checkout — build blocked (2026-12-28)
+
+The owner supplied the implementation report for changes in:
+
+`D:\\CODEX\\PS5LM-wp0\\ps5\\wp0_harness\\`
+
+**Files modified:** exactly two files are reported:
+- `ps5/wp0_harness/wp0_harness.cpp` — 1,579 lines; reported 808-line unified diff.
+- `ps5/wp0_harness/build-wp0-ps5.sh` — 21,755 bytes.
+
+No files in the production checkout `D:\\CODEX\\PS5LM`, llama.cpp submodule, or production title `PPSA99575` were modified. No Git commits/pushes, reset/clean operations, PS5 installs, or launches occurred.
+
+#### 4.14.1 Before/after WP0 input hashes
+
+| WP0 input | Before SHA-256 | After SHA-256 |
+|---|---|---|
+| `wp0_harness.cpp` | `6D3BCF0F01938E0366C1FFDA7AE1223EDD7D83752D6A26A79327E8E34863A9A9` | `9C4340FACC118788389728623CFFC703AD9FD45FF27FD04A3C350290630228BB` |
+| `build-wp0-ps5.sh` | `62A6F6263BA586722D899F987A78EF68C1267BF68A301E536658F32772F9DDB0` | `B20AB80CE21C1D678AAE03398BE6CD9EC4122DCE178D981B0A41F82FED39C36D` |
+| `wp0_probe.h` | `6483A5BB5EC717587EC8198A427A55E63B7262FFA8F4FA0BA26B7FD73E2C7ABA` | unchanged |
+| `CMakeLists.txt` | `F04908813E78247DCFF0F50DACEA3030213960879BC0A6DFB03F41E9AC28B045` | unchanged |
+| `WP0_README.md` | `2F3C66628AB160ED68146BC5F937EC149688DABAC0EDF9BBED69032E0F98FA7D` | unchanged |
+| `wp0-probe-hooks.patch` | `893AABD744AAB5F631B3E54380CD5D24C459A535B99B259CC83A90F974984D11` | unchanged |
+| `wp0-probe-hooks-r32.patch` | `15EA98F667470D54E0D260A6F8D33C38470ECED59F101B2A255DCA2D6B12CAE6` | unchanged |
+
+These are owner-reported Windows staging hashes. They do not resolve the historical Rev3.2 source identity.
+
+#### 4.14.2 Reported build-manifest implementation
+
+The revised build script reportedly:
+- Creates a unique build ID and per-build manifest/log directories without deleting prior manifest/log files.
+- Generates a pre-build manifest before patch application, recording root repository identity/status, WP0 input hashes, probe-patch hashes, llama.cpp baseline identity/status/diff and untracked-file hashes, toolchain versions, environment and effective flags.
+- Records post-patch llama.cpp identity/diff.
+- Hashes executable/package outputs and staged title assets.
+- Compares staged `eboot.bin` byte size and SHA-256 against the produced EBoot and exits with code 4 on mismatch.
+- Writes a post-build manifest connecting input-manifest hashes, post-patch metadata, build-log hash, output artifacts and staged assets.
+
+**Validation boundary:** Python syntax checks passed; the pre-build manifest generator ran against the Windows checkout. The post-build manifest generator was exercised with mocked artifacts. The positive and negative staged-EBoot equality tests used mocked files. No real PS5 artifacts or real post-build manifest from a compiled artifact set were produced.
+
+#### 4.14.3 Reported one-shot and lifecycle changes
+
+The revised harness reportedly adds:
+- `--wp0-single-tx` while leaving default lists and the default 16 sweep + 40 lifecycle plan unchanged.
+- Stop-after-first-selected-case behavior, including skipped cases and failures before `run_transaction()` (context init, effective config, baseline seq1, and seq0 prefill).
+- Explicit selected tuple and scoped execution/result fields.
+- `SCOPED_PASS_MATRIX_INCOMPLETE` with exit code 0 only for a successful scoped one-shot; mandatory full-matrix completeness remains false.
+- Lifecycle setup/prefill skipped for single-tx and `--wp0-cycles 0`.
+- Structured `case_failure` and terminal `tx` failure events.
+- RAII wrappers for batch/sampler lifetime.
+- Best-effort seq1 removal/synchronization and verification on controlled failure; a context is marked unusable when cleanup cannot be verified.
+
+These implementation details are based on the owner's supplied implementation report. The 808-line source diff has not yet been independently reviewed in this checkpoint.
+
+#### 4.14.4 Logging/shutdown changes and remaining review point
+
+The revised source reportedly adds an `accepting` atomic flag, a closed state, guards on log emitters, callback unregistration via `llama_log_set(nullptr, nullptr)`, mutex-protected flush/close/nulling of both log streams, and fatal events on controlled fatal exits. Signal-safe SIGINT/SIGTERM shutdown is explicitly not claimed.
+
+**Review requirement:** Static checks alone do not establish callback-lifetime safety. Before relying on this implementation, review the exact callback registration/unregistration contract, races between in-flight callbacks and `close_logs()`, all early-return paths, and the order of backend synchronization/context destruction relative to log closure. No callback may access a closed stream or destroyed logging state.
+
+#### 4.14.5 Test/build status
+
+| Check | Reported result |
+|---|---|
+| Python syntax for manifest generators | PASS |
+| Pre-build manifest generation on Windows checkout | PASS |
+| Post-build manifest generation | PASS with mocked artifacts |
+| Staged EBoot comparison | PASS with mocked positive/negative cases |
+| Static single-tx/control-flow checks | PASS |
+| Static lifecycle guard and default 16+40 accounting checks | PASS |
+| Static RAII/failure/logging checks | PASS; compiled/runtime unverified |
+| C++ compilation | BLOCKED — no host compiler / WSL unavailable |
+| PS5 cross-build, link and signing | NOT RUN — WSL `Wsl/E_ACCESSDENIED` |
+| Compiled C++ regression tests | NOT RUN |
+| PS5 runtime tests | NOT RUN |
+| New real artifact hashes / real post-build manifest | NOT PRODUCED |
+
+The Windows staging root is reported at branch `wp0/sequence-clone-harness`, HEAD `03eaf691c1012f8d4d99e8107eeef0db5ae8151e`, with root `git status --short` showing `?? ps5/wp0_harness/`. The WP0 harness directory is untracked in Git; the two modified files remain within it. The Windows staging llama.cpp submodule is not initialized. The original Linux checkout's intentional submodule modifications must be preserved; do not overwrite that worktree with this staging tree or reset its submodule.
+
+**Overall status:** Implementation source changes are reported complete in the Windows staging checkout; static checks are encouraging. This is **not yet a compiled or build-verified revision**. No PS5 deployment/launch is authorized by this result. The next gate is a real Linux/WSL build environment with the PS5 SDK and initialized/preserved llama.cpp inputs, followed by exact diff review, compilation, regression testing, manifest/artifact verification, and owner review before deployment.
 
 ## 5. Configuration to preserve
 
@@ -661,8 +741,12 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Complete the first 64K / 8K / M4-1K transaction | Complete — `ok=true` |
 | P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
 | P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
-| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Complete as far as available evidence permits — Linux/build/deployed identity remains UNVERIFIED |
-| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Implement reproducible next-build manifest covering WP0/submodule inputs, toolchain/flags and output hashes | Owner-approved — implementation/build in WP0 checkout only |\n| P0 | Implement deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Owner-approved — source implementation and local regression/build work authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
+| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |
+| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Complete as far as available evidence permits — Linux/build/deployed identity remains UNVERIFIED |
+| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |
+| P0 | Implement reproducible next-build manifest covering WP0/submodule inputs, toolchain/flags and output hashes | Implemented in Windows staging source; real build blocked/unverified |
+| P0 | Implement deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Implemented in Windows staging source; compiled/runtime behavior unverified |
+| P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
