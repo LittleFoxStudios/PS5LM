@@ -210,6 +210,18 @@ A second read-only tool/header audit was completed after that probe:
 - This identifies the target container layout for the branded splash, but does not yet verify that a newly compressed image is compatible. The next test must render the SVG at its native 3840×2160 viewBox dimensions, encode BC7 with one mip level, and inspect the resulting DDS header/dimensions/size before staging it.
 - AMD GPUOpen documents Compressonator v4.6 (October 2026), a Linux `.deb` installation location, BC7 compression, CPU encoding (default), and a CLI `-miplevels` option whose default is one level. It is a candidate encoder, not yet installed or tested in this worktree. See [AMD Compressonator](https://gpuopen.com/compressonator/) and [CLI options](https://compressonator.readthedocs.io/en/stable/command_line_tool/commandline.html).
 
+A subsequent owner-run render test successfully produced the temporary source PNG:
+
+- Source: `/mnt/d/CODEX/PS5LM/brand/ps5lm-background.svg`.
+- Output: `/tmp/ps5lm-background-3840x2160.png`.
+- Verified format: PNG, 3840×2160, 8-bit RGBA (`ffprobe` reported `pix_fmt=rgba`).
+- SHA-256: `e28b0dd965f2efa33379e2a7eb049810bf7dc46eb47e88721e82d25637b2ae12`.
+
+The official GitHub latest-release API for `GPUOpen-Tools/compressonator` was independently checked on 2026-12-28 and returned V4.6.0 (published 2026-10-20). The official Linux x86_64 standalone CLI archive is `compressonatorcli_linux_x86_64_4.6.0.tar.gz` (20,269,081 bytes), with release digest `sha256:b5e6b9d30c7beceba2c4c18517fa89c087274443fdd33488eef068433422d093`. The matching `.deb` package is also published, but the standalone archive is preferred for a temporary, non-system-wide test. Do not install or extract until the downloaded archive's SHA-256 has been checked.
+
+Current Compressonator CLI documentation confirms `-fd BC7`, `-EncodeWith` values including `CPU` and `HPC`, and `-miplevels 1` (one level is the default). Linux archive extraction, CLI startup/dependency checks, and BC7 encoding remain untested. See [official V4.6.0 release](https://github.com/GPUOpen-Tools/compressonator/releases/tag/V4.6.0) and [current CLI documentation](https://compressonator.readthedocs.io/en/stable/command_line_tool/commandline.html).
+
+
 
 The generic `third_party/ps5-homebrew-ui/sce_sys/pic1.dds` reference was identified as 3840×2160 DXGI `BC7_UNORM`. The generic UI and PS5_Vulkan DDS candidates have different hashes; neither is the selected PS5LM branded artwork.
 
@@ -247,7 +259,9 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 |---|---|---|
 | P0 | Stage mandatory branded `icon0.png` in the WP0 title package | Pending |
 | P0 | Render the branded SVG at 3840×2160 and verify the PNG output | Pending |
-| P0 | Obtain and test a Linux-compatible BC7 DDS encoder; verify DX10 format 98 and one mip level | Pending |
+| P0 | Download and SHA-256 verify official Compressonator 4.6.0 Linux CLI archive; inspect/extract temporarily | Pending |
+| P0 | Test Compressonator CLI startup/dependencies and encode the branded PNG to BC7 with one mip level | Pending |
+| P0 | Verify generated DDS is DX10 / DXGI 98, 3840×2160, one mip level, expected payload size | Pending |
 | P0 | Convert `brand/ps5lm-background.svg` to PS5-compatible `sce_sys/pic1.dds` | Pending |
 | P0 | Update WP0 build script to stage both assets after recreating title directory | Pending |
 | P0 | Verify complete staged package and hashes before installation | Pending |
