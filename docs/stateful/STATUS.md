@@ -201,6 +201,16 @@ The production and WP0 icon files are byte-for-byte identical. The WP0 source ic
 
 The named PATH probe checked `magick`, `convert`, `ffmpeg`, `texconv`, and `ddsconv`; it found only `/usr/bin/ffmpeg`. This is a limited PATH check, not proof that no other conversion utilities are installed elsewhere.
 
+A second read-only tool/header audit was completed after that probe:
+
+- FFmpeg advertises `librsvg` as an SVG decoder and successfully decoded the branded SVG to a null output (`SVG_DECODE_EXIT=0`).
+- FFmpeg advertises a DDS decoder but no DDS/BC7 encoder.
+- The lookup of `rsvg-convert`, `inkscape`, `resvg`, `texconv`, `texconv.exe`, `compressonatorcli`, and `nvcompress` found no executable on the current PATH; the searched existing dependency/tool directories also returned no matching converter binary.
+- Both generic reference `pic1.dds` files have a 148-byte DX10 DDS header, dimensions 3840×2160, DXGI format ID 98 (`BC7_UNORM`), and mip-count field 1. Each file is exactly 8,294,548 bytes (148-byte header plus 8,294,400 bytes for one 4×4-block BC7 level).
+- This identifies the target container layout for the branded splash, but does not yet verify that a newly compressed image is compatible. The next test must render the SVG at its native 3840×2160 viewBox dimensions, encode BC7 with one mip level, and inspect the resulting DDS header/dimensions/size before staging it.
+- AMD GPUOpen documents Compressonator v4.6 (October 2026), a Linux `.deb` installation location, BC7 compression, CPU encoding (default), and a CLI `-miplevels` option whose default is one level. It is a candidate encoder, not yet installed or tested in this worktree. See [AMD Compressonator](https://gpuopen.com/compressonator/) and [CLI options](https://compressonator.readthedocs.io/en/stable/command_line_tool/commandline.html).
+
+
 The generic `third_party/ps5-homebrew-ui/sce_sys/pic1.dds` reference was identified as 3840×2160 DXGI `BC7_UNORM`. The generic UI and PS5_Vulkan DDS candidates have different hashes; neither is the selected PS5LM branded artwork.
 
 Microsoft DirectXTex `texconv` documents BC7 DDS output (for example, `texconv -f BC7_UNORM -y input.png`; see [Texconv usage](https://github.com/microsoft/DirectXTex/wiki/texconv)). The branded SVG still requires a separate SVG-to-raster rendering step before BC7 compression. The exact mip-count, color-space, alpha, and DDS-header settings are not yet established against the known PS5 reference asset. Do not package a DDS until those properties are verified.
@@ -236,7 +246,8 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | Priority | Item | Status |
 |---|---|---|
 | P0 | Stage mandatory branded `icon0.png` in the WP0 title package | Pending |
-| P0 | Identify/verify an SVG rasterizer and BC7 DDS encoder available to the WP0 build environment | Pending |
+| P0 | Render the branded SVG at 3840×2160 and verify the PNG output | Pending |
+| P0 | Obtain and test a Linux-compatible BC7 DDS encoder; verify DX10 format 98 and one mip level | Pending |
 | P0 | Convert `brand/ps5lm-background.svg` to PS5-compatible `sce_sys/pic1.dds` | Pending |
 | P0 | Update WP0 build script to stage both assets after recreating title directory | Pending |
 | P0 | Verify complete staged package and hashes before installation | Pending |
