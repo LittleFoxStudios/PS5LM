@@ -177,7 +177,7 @@ The production icon and WP0 icon source are byte-for-byte identical, so the exis
 
 The user's PATH probe for `magick`, `convert`, `ffmpeg`, `texconv`, and `ddsconv` found only `/usr/bin/ffmpeg`. This is not proof that FFmpeg can encode BC7 DDS; no SVG rasterization / DDS encoding pipeline has yet been verified. Do not assume that renaming a raster image or the source SVG to `.dds` is valid.
 
-The existing generic `third_party/ps5-homebrew-ui/sce_sys/pic0.dds` and `pic1.dds` identify as 3840×2160 DXGI `BC7_UNORM`, but they are not the selected PS5LM branding and must not replace the branded SVG. The corresponding generic artwork files in `.deps/src/PS5_Vulkan/` have different hashes as well.
+The owner has designated the existing `D:\\CODEX\\PS5LM\\third_party\\ps5-homebrew-ui\\sce_sys\\pic1.dds` as the ready-to-stage WP0 launch background. Use the corresponding file in the WP0 checkout at `third_party/ps5-homebrew-ui/sce_sys/pic1.dds` as the packaging source. The alternative `.deps/src/PS5_Vulkan/sce_sys/pic1.dds` is a different file and is not selected.
 
 The required installable WP0 destination for the icon is:
 
@@ -185,50 +185,33 @@ The required installable WP0 destination for the icon is:
 
 **Owner-confirmed packaging requirement:** if `icon0.png` is not present in the installed title's `sce_sys` directory, the application will not be shown after installation. Therefore the icon is a mandatory title-package asset, not an optional cosmetic extra.
 
-The SVG is the source artwork; it must be rendered and converted to the appropriate PS5 DDS format for `sce_sys/pic1.dds`. Do not rename the SVG to `.dds`. The exact conversion settings should be verified against the PS5 title tooling/build conventions before packaging. `pic0.dds` is the selection background and is optional for the immediate WP0 test unless the owner later requests it.
+The original SVG remains the editable branding artwork, but conversion is not required for the current WP0 package: the owner has identified an existing prebuilt `pic1.dds`. Copy that DDS directly into `sce_sys/pic1.dds`; do not regenerate it during the build. `pic0.dds` is the selection background and remains optional.
 
-### 6.1.1 Read-only source audit (2026-12-28)
+### 6.1.1 Read-only source audit and selected assets (2026-12-28)
 
-The owner ran a read-only audit from the WP0 WSL checkout and confirmed:
+The owner confirmed the authoritative asset locations and ran read-only checks:
 
 | Source | Format / dimensions | SHA-256 |
 |---|---|---|
 | Production icon `/mnt/d/CODEX/PS5LM/ps5/app/sce_sys/icon0.png` | PNG, 512×512, RGB | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
 | WP0 icon `ps5/app/sce_sys/icon0.png` | PNG, 512×512, RGB | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
-| Branded SVG `/mnt/d/CODEX/PS5LM/brand/ps5lm-background.svg` | SVG viewBox `0 0 3840 2160` | `284019ca509227e7b02802926dc699a52f0f141ced16b13857ff98b5a0fe1c66` |
+| Branded editable SVG `/mnt/d/CODEX/PS5LM/brand/ps5lm-background.svg` | SVG viewBox `0 0 3840 2160` | `284019ca509227e7b02802926dc699a52f0f141ced16b13857ff98b5a0fe1c66` |
+| Selected WP0 splash DDS `third_party/ps5-homebrew-ui/sce_sys/pic1.dds` | DDS DX10, 3840×2160, DXGI 98 (`BC7_UNORM`), one mip | `3c3ad6e69c1689a61aeff3833dedd7395bed229710a06d0220e1c5b892535850` |
 
-The production and WP0 icon files are byte-for-byte identical. The WP0 source icon is therefore suitable for staging at `PPSA99576/sce_sys/icon0.png`.
+The production and WP0 icon files are byte-for-byte identical. The WP0 icon source is suitable for staging at `PPSA99576/sce_sys/icon0.png`.
 
-The named PATH probe checked `magick`, `convert`, `ffmpeg`, `texconv`, and `ddsconv`; it found only `/usr/bin/ffmpeg`. This is a limited PATH check, not proof that no other conversion utilities are installed elsewhere.
+**Owner-selected splash package source:** `D:\\CODEX\\PS5LM\\third_party\\ps5-homebrew-ui\\sce_sys\\pic1.dds`. The corresponding file inside the WP0 checkout was inspected and is the selected direct-copy input. Its validated DDS properties are:
+- 3840×2160 dimensions.
+- DX10 header with DXGI format ID 98 (`BC7_UNORM`).
+- One mip level.
+- File size 8,294,548 bytes.
 
-A second read-only tool/header audit was completed after that probe:
+The alternative `.deps/src/PS5_Vulkan/sce_sys/pic1.dds` has a different hash (`bedd7c3198a599337fc1fa35483ac9c703fa77cdb7b1bdaf8fba1845755f9d8a`) and is not selected. The exact production checkout DDS hash has not yet been independently compared with the WP0 checkout copy; the build should use the selected file inside the WP0 checkout.
 
-- FFmpeg advertises `librsvg` as an SVG decoder and successfully decoded the branded SVG to a null output (`SVG_DECODE_EXIT=0`).
-- FFmpeg advertises a DDS decoder but no DDS/BC7 encoder.
-- The lookup of `rsvg-convert`, `inkscape`, `resvg`, `texconv`, `texconv.exe`, `compressonatorcli`, and `nvcompress` found no executable on the current PATH; the searched existing dependency/tool directories also returned no matching converter binary.
-- Both generic reference `pic1.dds` files have a 148-byte DX10 DDS header, dimensions 3840×2160, DXGI format ID 98 (`BC7_UNORM`), and mip-count field 1. Each file is exactly 8,294,548 bytes (148-byte header plus 8,294,400 bytes for one 4×4-block BC7 level).
-- This identifies the target container layout for the branded splash, but does not yet verify that a newly compressed image is compatible. The next test must render the SVG at its native 3840×2160 viewBox dimensions, encode BC7 with one mip level, and inspect the resulting DDS header/dimensions/size before staging it.
-- AMD GPUOpen documents Compressonator v4.6 (October 2026), a Linux `.deb` installation location, BC7 compression, CPU encoding (default), and a CLI `-miplevels` option whose default is one level. It is a candidate encoder, not yet installed or tested in this worktree. See [AMD Compressonator](https://gpuopen.com/compressonator/) and [CLI options](https://compressonator.readthedocs.io/en/stable/command_line_tool/commandline.html).
+The branded SVG was successfully rendered by FFmpeg/librsvg to `/tmp/ps5lm-background-3840x2160.png` (3840×2160 RGBA), SHA-256 `e28b0dd965f2efa33379e2a7eb049810bf7dc46eb47e88721e82d25637b2ae12`. This confirms SVG decoding, but the PNG is not required for the current packaging path because the prebuilt DDS is selected.
 
-A subsequent owner-run render test successfully produced the temporary source PNG:
-
-- Source: `/mnt/d/CODEX/PS5LM/brand/ps5lm-background.svg`.
-- Output: `/tmp/ps5lm-background-3840x2160.png`.
-- Verified format: PNG, 3840×2160, 8-bit RGBA (`ffprobe` reported `pix_fmt=rgba`).
-- SHA-256: `e28b0dd965f2efa33379e2a7eb049810bf7dc46eb47e88721e82d25637b2ae12`.
-
-The official GitHub latest-release API for `GPUOpen-Tools/compressonator` was independently checked on 2026-12-28 and returned V4.6.0 (published 2026-10-20). The official Linux x86_64 standalone CLI archive is `compressonatorcli_linux_x86_64_4.6.0.tar.gz` (20,269,081 bytes), with release digest `sha256:b5e6b9d30c7beceba2c4c18517fa89c087274443fdd33488eef068433422d093`. The matching `.deb` package is also published, but the standalone archive is preferred for a temporary, non-system-wide test. Do not install or extract until the downloaded archive's SHA-256 has been checked.
-
-Current Compressonator CLI documentation confirms `-fd BC7`, `-EncodeWith` values including `CPU` and `HPC`, and `-miplevels 1` (one level is the default). Linux archive extraction, CLI startup/dependency checks, and BC7 encoding remain untested. See [official V4.6.0 release](https://github.com/GPUOpen-Tools/compressonator/releases/tag/V4.6.0) and [current CLI documentation](https://compressonator.readthedocs.io/en/stable/command_line_tool/commandline.html).
-
-
-
-The generic `third_party/ps5-homebrew-ui/sce_sys/pic1.dds` reference was identified as 3840×2160 DXGI `BC7_UNORM`. The generic UI and PS5_Vulkan DDS candidates have different hashes; neither is the selected PS5LM branded artwork.
-
-Microsoft DirectXTex `texconv` documents BC7 DDS output (for example, `texconv -f BC7_UNORM -y input.png`; see [Texconv usage](https://github.com/microsoft/DirectXTex/wiki/texconv)). The branded SVG still requires a separate SVG-to-raster rendering step before BC7 compression. The exact mip-count, color-space, alpha, and DDS-header settings are not yet established against the known PS5 reference asset. Do not package a DDS until those properties are verified.
-
-The generic artwork candidates in `third_party/ps5-homebrew-ui/sce_sys/` and `.deps/src/PS5_Vulkan/sce_sys/` have different hashes and are not the chosen PS5LM branded splash source. Do not substitute them for `ps5lm-background.svg`.
-
+The previous Compressonator/BC7 encoder investigation is superseded. No encoder download, installation, SVG conversion, or build-time network dependency is required for WP0 title packaging.
+ 
 ### 6.2 Build-script packaging requirement
 
 The WP0 build script currently deletes and recreates the title staging directory with:
@@ -241,11 +224,11 @@ mkdir -p "$app/sce_sys" "$app/sce_module"
 It then stages the executable, parameter JSON, and `libc.prx`, but does not copy the icon or splash artwork. Consequently, manually adding assets to the staged title directory is not durable across rebuilds.
 
 The next packaging change must:
-1. Copy the authoritative `icon0.png` into `$app/sce_sys/icon0.png`.
-2. Render/convert the authoritative SVG to `$app/sce_sys/pic1.dds` using verified PS5-compatible settings.
+1. Copy `$root/ps5/app/sce_sys/icon0.png` into `$app/sce_sys/icon0.png`.
+2. Copy `$root/third_party/ps5-homebrew-ui/sce_sys/pic1.dds` directly into `$app/sce_sys/pic1.dds`.
 3. Leave `pic0.dds` out unless explicitly requested.
-4. Fail the build if the mandatory icon source or staged icon is missing.
-5. Verify staged file presence, dimensions/format where applicable, and SHA-256 before installation.
+4. Fail the build if either required source asset is missing or the staged icon/DDS is absent.
+5. Verify source/staged hashes and the DDS dimensions, DX10 header, DXGI format 98, and one-mip setting before installation.
 
 This is a WP0-only build-script change. It must not alter production source, production title `PPSA99575`, or llama.cpp.
 
@@ -258,11 +241,9 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | Priority | Item | Status |
 |---|---|---|
 | P0 | Stage mandatory branded `icon0.png` in the WP0 title package | Pending |
-| P0 | Render the branded SVG at 3840×2160 and verify the PNG output | Pending |
-| P0 | Download and SHA-256 verify official Compressonator 4.6.0 Linux CLI archive; inspect/extract temporarily | Pending |
-| P0 | Test Compressonator CLI startup/dependencies and encode the branded PNG to BC7 with one mip level | Pending |
-| P0 | Verify generated DDS is DX10 / DXGI 98, 3840×2160, one mip level, expected payload size | Pending |
-| P0 | Convert `brand/ps5lm-background.svg` to PS5-compatible `sce_sys/pic1.dds` | Pending |
+| P0 | Stage mandatory `icon0.png` and selected prebuilt `pic1.dds` after title-directory recreation | Pending |
+| P0 | Verify staged icon/DDS hashes and DDS header properties before installation | Pending |
+| P0 | Stage selected prebuilt `pic1.dds` directly into the WP0 title package | Pending |
 | P0 | Update WP0 build script to stage both assets after recreating title directory | Pending |
 | P0 | Verify complete staged package and hashes before installation | Pending |
 | P0 | Preserve current PS5 logs before the next run because the harness opens logs in write/truncate mode | Pending |
