@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Obtain the Linux WP0 source/build provenance evidence (or explicitly accept that deployed Rev3.2 source identity cannot be reconstructed), then approve a scoped deterministic one-transaction design. Do not mutate source or relaunch WP0 until the implementation scope, failure semantics, and test plan are explicitly approved.  
+**Current gate:** Establish a reproducible next-build baseline from the explicitly selected WP0 checkout, including pre-build hashes for all WP0 inputs and llama.cpp dirty/untracked inputs, Git/submodule/toolchain/flags manifest, post-build artifact hashes, and package-to-EBoot verification. Separately finalize the deterministic one-transaction design for approval. Rev3.2 deployed-source identity remains UNVERIFIED; do not claim otherwise.  
 **Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4's follow-on pass is explained by Gemini's audit as the next intended M4=4,096 sweep transaction; it reached generation and was stopped by the owner before a terminal result was captured. The automatic matrix execution is expected, not an accidental loop. No dedicated one-shot mode was found in the audited staging source. WP0 remains stopped. The source audit was performed against a Windows staging copy and has not yet been reconciled with the Linux checkout/build source used for the installed title. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
@@ -426,6 +426,61 @@ Before implementation, resolve these additional design requirements:
 
 **Status:** Reconciliation is complete as a report but source/build identity remains UNVERIFIED. The one-shot feature remains a proposal only. No WP0 source mutation, build, relaunch, production Stateful integration, or GUI change is authorized by this checkpoint.
 
+
+### 4.12 Final Rev3.2 source/build provenance check — identity remains UNVERIFIED (2026-12-28)
+
+The owner supplied a second read-only Gemini report. The Windows staging checkout remains accessible, but WSL access to the Linux build checkout continues to fail with `Wsl/E_ACCESSDENIED`. No permissions were changed and no recovery, source mutation, build, app launch, or Git mutation was performed in that environment.
+
+#### Windows staging input hashes (reference only)
+
+| File | SHA-256 |
+|---|---|
+| `ps5/wp0_harness/wp0_harness.cpp` | `6D3BCF0F01938E0366C1FFDA7AE1223EDD7D83752D6A26A79327E8E34863A9A9` |
+| `ps5/wp0_harness/wp0_probe.h` | `6483A5BB5EC717587EC8198A427A55E63B7262FFA8F4FA0BA26B7FD73E2C7ABA` |
+| `ps5/wp0_harness/build-wp0-ps5.sh` | `62A6F6263BA586722D899F987A78EF68C1267BF68A301E536658F32772F9DDB0` |
+| `patches/wp0-probe-hooks.patch` | `893AABD744AAB5F631B3E54380CD5D24C459A535B99B259CC83A90F974984D11` |
+| `patches/wp0-probe-hooks-r32.patch` | `15EA98F667470D54E0D260A6F8D33C38470ECED59F101B2A255DCA2D6B12CAE6` |
+
+These values identify only the Windows staging inputs. They are not Linux checkout hashes and do not prove the deployed source identity.
+
+#### Build provenance findings
+
+Gemini reports that the Windows build script:
+- Records root Git HEAD and recursive submodule status in `baseline.log`.
+- Compiles `wp0_harness.cpp` directly.
+- Hashes the resulting executable/package artifacts.
+- Does **not** hash `wp0_harness.cpp`, `wp0_probe.h`, or the patch files before compilation.
+
+No Linux build directory, `baseline.log`, `artifact-sha256.txt`, build logs, or executable artifacts were readable from the Windows environment. Therefore, the available evidence cannot compare Linux source inputs or Rev3.2 artifacts against the recorded Windows staging values.
+
+The Windows `build-wp0-ps5.sh` hash is `62A6F626...`, differing from the earlier recorded pre-R32-patch value `5D9B4A4A...`. Treat these as different script revisions; do not conflate their provenance.
+
+#### Final verdict
+
+| Identity question | Verdict |
+|---|---|
+| Windows staging harness hash | Known |
+| Linux harness source hash | UNVERIFIED |
+| Linux build inputs / patch hashes | UNVERIFIED |
+| Linux build artifact hashes | UNVERIFIED |
+| Installed Rev3.2 artifact identity | UNVERIFIED |
+| Rev3.2 deployed-source identity | **UNVERIFIED** |
+
+A matching Git root HEAD would not by itself establish the untracked WP0 harness source or patch identity. The deployed Rev3.2 executable must not be attributed to the Windows staging source as a verified fact.
+
+#### Next-build provenance requirement
+
+Since historical Rev3.2 provenance cannot currently be reconstructed, make the next build reproducible rather than guessing:
+1. Before compilation, hash the complete WP0 build-input set: harness source/header, build script, both probe patches, relevant CMake/config files, and the llama.cpp submodule revision plus any intentional dirty/untracked source inputs.
+2. Record root HEAD, branch, complete worktree status, submodule status, compiler/toolchain identity, effective build flags, build script hash, and every WP0 input hash in a build manifest.
+3. Build only from the explicitly identified WP0 checkout.
+4. Hash `llvm-pie.elf`, `eboot.elf`, `eboot.bin`, and `libc.prx`; tie these output hashes to that manifest and preserve the complete build log.
+5. Verify the staged/installed title artifact against the produced `eboot.bin` hash before any PS5 launch.
+
+This is a provenance requirement for the **next** build; it does not retroactively verify Rev3.2.
+
+**Status:** Source/build identity reconciliation is complete as far as available evidence permits, with all Linux/deployed identity verdicts remaining UNVERIFIED. WP0 remains stopped. No source changes, builds, app launches, or production integration are authorized by this checkpoint.
+
 ## 5. Configuration to preserve
 
 | Setting | WP0 value / decision |
@@ -538,8 +593,8 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Complete the first 64K / 8K / M4-1K transaction | Complete — `ok=true` |
 | P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
 | P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
-| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Reported; UNVERIFIED — WSL access denied and build logs/artifacts unavailable in Windows staging checkout |
-| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Review/approve deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Design review in progress — proposal only, no source changes authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
+| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Complete as far as available evidence permits — Linux/build/deployed identity remains UNVERIFIED |
+| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Define reproducible next-build manifest covering all WP0/submodule inputs, toolchain/flags, output hashes and installed-title verification | Pending — no build authorized |\n| P0 | Review/approve deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Design review in progress — proposal only, no source changes authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
