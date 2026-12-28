@@ -14,7 +14,7 @@
 | Baseline version | 0.13.0 |
 | Baseline commit | 828786fc645cec64e3fdb2673b673b740384520a |
 | Documentation / design branch | stateful/v0.13.0-restart |
-| Current documentation branch HEAD | 30637129374a4d9d84a70d3d59f993e65f760c71 (before this checkpoint update) |
+| Previous documentation checkpoint | 30637129374a4d9d84a70d3d59f993e65f760c71 (`docs(stateful): checkpoint WP0 runtime diagnosis`) |
 | Local WP0 parent/root HEAD reported by owner | 03eaf691c1012f8d4d99e8107eeef0db5ae8151e |
 | Pinned llama.cpp submodule | d2bceda3de6d61429b885f4f012bc983c6dcfd50 |
 | Local WP0 work branch | wp0/sequence-clone-harness (not published; GitHub branch search returned no match) |
@@ -165,6 +165,20 @@ The owner identified the authoritative sources in the production checkout:
 - App icon source: `D:\CODEX\PS5LM\ps5\app\sce_sys\icon0.png`.
 - Branded splash source: `D:\CODEX\PS5LM\brand\ps5lm-background.svg`.
 
+Owner verification on 2026-12-28 established the following exact asset facts:
+
+| Asset | Reported format / dimensions | SHA-256 |
+|---|---|---|
+| Production icon `ps5/app/sce_sys/icon0.png` | PNG, 512×512, 8-bit RGB | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
+| WP0 icon source `ps5/app/sce_sys/icon0.png` | PNG, 512×512, 8-bit RGB | `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6` |
+| Branded splash `brand/ps5lm-background.svg` | SVG; `viewBox="0 0 3840 2160"` | `284019ca509227e7b02802926dc699a52f0f141ced16b13857ff98b5a0fe1c66` |
+
+The production icon and WP0 icon source are byte-for-byte identical, so the existing WP0 source is authoritative and no icon redesign or production-file copy is necessary.
+
+The user's PATH probe for `magick`, `convert`, `ffmpeg`, `texconv`, and `ddsconv` found only `/usr/bin/ffmpeg`. This is not proof that FFmpeg can encode BC7 DDS; no SVG rasterization / DDS encoding pipeline has yet been verified. Do not assume that renaming a raster image or the source SVG to `.dds` is valid.
+
+The existing generic `third_party/ps5-homebrew-ui/sce_sys/pic0.dds` and `pic1.dds` identify as 3840×2160 DXGI `BC7_UNORM`, but they are not the selected PS5LM branding and must not replace the branded SVG. The corresponding generic artwork files in `.deps/src/PS5_Vulkan/` have different hashes as well.
+
 The required installable WP0 destination for the icon is:
 
 `PPSA99576\sce_sys\icon0.png`
@@ -222,6 +236,7 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | Priority | Item | Status |
 |---|---|---|
 | P0 | Stage mandatory branded `icon0.png` in the WP0 title package | Pending |
+| P0 | Identify/verify an SVG rasterizer and BC7 DDS encoder available to the WP0 build environment | Pending |
 | P0 | Convert `brand/ps5lm-background.svg` to PS5-compatible `sce_sys/pic1.dds` | Pending |
 | P0 | Update WP0 build script to stage both assets after recreating title directory | Pending |
 | P0 | Verify complete staged package and hashes before installation | Pending |
