@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Review the complete 808-line C++ diff and build-script diff, then obtain a working Linux/WSL PS5 SDK environment with the original llama.cpp submodule inputs preserved. Run a real cross-build, compiled regression tests, and real manifest/artifact verification. Review all evidence before any PS5 installation or launch. The current Windows changes have only passed static/Python/mock checks; Rev3.2 deployed-source identity remains UNVERIFIED.  
+**Current gate:** Correct the SCRATCH/T4 review blockers in the approved Windows WP0 staging checkout: restore and verify mandatory title assets; fail closed on missing/misidentified llama.cpp; complete the build-input manifest; isolate build outputs; hash the complete finalized build log; fix C++ counter synchronization and device-loss cleanup; and prove callback quiescence. Then review the corrected diff before attempting a real Linux/WSL cross-build. Keep WP0 stopped; no PS5 installation/launch until separate approval.  
 **Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4's follow-on pass is explained by Gemini's audit as the next intended M4=4,096 sweep transaction; it reached generation and was stopped by the owner before a terminal result was captured. The automatic matrix execution is expected, not an accidental loop. No dedicated one-shot mode was found in the audited staging source. WP0 remains stopped. The source audit was performed against a Windows staging copy and has not yet been reconciled with the Linux checkout/build source used for the installed title. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
@@ -479,7 +479,7 @@ Since historical Rev3.2 provenance cannot currently be reconstructed, make the n
 
 This is a provenance requirement for the **next** build; it does not retroactively verify Rev3.2.
 
-**Status:** Source/build identity reconciliation is complete as far as available evidence permits, with all Linux/deployed identity verdicts remaining UNVERIFIED. WP0 remains stopped. The owner has authorized WP0 source changes and local build/test work in the candidate checkout. The reported implementation is present only in the Windows staging checkout; real cross-build and runtime verification remain blocked. PS5 deployment/launch and production integration are not authorized.
+**Status:** Source/build identity reconciliation is complete as far as available evidence permits, with all Linux/deployed identity verdicts remaining UNVERIFIED. WP0 remains stopped. The owner has authorized WP0 source changes and local build/test work in the candidate checkout. The implementation review found blocking build-manifest/asset and C++ concurrency/cleanup issues; fix and re-review before any real cross-build. PS5 deployment/launch and production integration are not authorized.
 
 
 ### 4.13 Owner approval — reproducible WP0 baseline and deterministic one-shot implementation (2026-12-28)
@@ -629,6 +629,86 @@ The Windows staging root is reported at branch `wp0/sequence-clone-harness`, HEA
 
 **Overall status:** Implementation source changes are reported complete in the Windows staging checkout; static checks are encouraging. This is **not yet a compiled or build-verified revision**. No PS5 deployment/launch is authorized by this result. The next gate is a real Linux/WSL build environment with the PS5 SDK and initialized/preserved llama.cpp inputs, followed by exact diff review, compilation, regression testing, manifest/artifact verification, and owner review before deployment.
 
+
+### 4.15 Read-only review of implementation package SCRATCH/T4 — blockers before cross-build (2026-12-29)
+
+The owner supplied the implementation review package at LittleFoxStudios/GPT/SCRATCH/T4. Reviewed the complete WP0 harness source and diff, complete build script and diff, probe header and both probe patches, plus all manifest samples and static/mock validation outputs. This review was read-only; no source files, local checkouts, builds, or PS5 deployment state were changed.
+
+#### 4.15.1 P0 — Mandatory title assets are not staged
+
+The uploaded build-wp0-ps5.sh creates sce_sys and sce_module, then stages EBoot, param.json, and libc.prx. It does not copy the mandatory ps5/app/sce_sys/icon0.png or selected third_party/ps5-homebrew-ui/sce_sys/pic1.dds.
+
+The uploaded build-manifest.sample.json confirms its staged asset list contains only eboot.bin, sce_module/libc.prx, and sce_sys/param.json. The finalizer checks only produced-vs-staged EBoot equality; it does not assert required icon/splash presence or source hash equality. The mocked EBoot test can therefore pass while the title package omits mandatory assets.
+
+**Required correction:** Restore icon and splash staging, add their source hashes to the pre-build input manifest, and fail closed unless both required staged assets exist and match their expected source hashes. Add positive and missing/corrupt-asset negative tests.
+
+#### 4.15.2 P0 — Uninitialized llama.cpp is not distinguished from the root repository
+
+The owner reports the Windows staging checkout's llama.cpp submodule is uninitialized. However, the live Windows pre-build manifest sample records llama_cpp_baseline.head as root HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e, status_porcelain as the root repository's seven untracked WP0 files, tracked_diff_bytes=0 with the empty-input SHA-256, untracked_files={}, and submodule_status as an MSYS/Windows error string.
+
+The sample therefore does not reliably identify the llama.cpp worktree; it records root-repository identity in llama fields instead of an explicit UNINITIALIZED/ERROR state. The script serializes failed Git commands as text and does not fail preflight when the resolved Git top-level path is not the expected llama.cpp directory.
+
+**Required correction:** Resolve git -C "$llama" rev-parse --show-toplevel, canonicalize it, and require exact equality with the expected llama.cpp directory. Require a valid submodule HEAD and readable status before patch application. If the submodule is absent, uninitialized, or Git commands fail, record an explicit invalid/incomplete state and stop before patching/building. Never attribute root HEAD/status to llama.cpp.
+
+#### 4.15.3 P1 — Build-input manifest is incomplete
+
+The pre-build manifest hashes the seven enumerated WP0 files, but the build script also consumes or invokes build inputs not currently hashed explicitly, including:
+- ps5/app/toolchain.cmake, ps5/app/ps5cxx, ps5/app/ps5cc, and app support sources such as heap_info.cpp, compat_app.c, and cpp_runtime.cpp.
+- scripts/apply-patches.sh, root patches/*.patch and patches/fleet/*.patch sets, and optional patches/sdk/*.patch.
+- The RADV link recipe/script and generated effective linker flags.
+- PS5 native packaging tool, Vulkan/RADV archive, runtime libc.prx, SDK/compiler/linker/ar/nm tools and relevant SDK revision/input files.
+- ps5/app/sce_sys/param.json, mandatory icon0.png, and selected pic1.dds.
+
+The root manifest records porcelain status but not a root tracked-diff hash or hashes for all consumed untracked/modified files. The llama.cpp baseline and post-patch records use git diff --binary, which omits staged/index changes; untracked files are listed separately, but ignored generated files and dirty nested-submodule inputs are not comprehensively captured.
+
+**Required correction:** Generate an explicit dynamic input inventory from actual build commands and patch globs, and hash every consumed input. Record root staged+unstaged tracked diff (for example, git diff HEAD --binary digest), root untracked inputs, llama staged+unstaged diff and untracked inputs, and nested-submodule status/diffs where consumed. Required missing hashes must invalidate the manifest rather than silently become null.
+
+#### 4.15.4 P1 — Build IDs do not isolate actual build outputs
+
+The script gives each run unique manifest and log directories, but retains shared paths for $out/obj, $out/llama (CMake cache/build directory), $out/llvm-pie.elf, eboot.elf, eboot.bin, and $out/title/$wp0_title_id. Build IDs therefore do not isolate CMake cache, object files, produced artifacts, or staged title. Previous artifacts are overwritten and later runs can invalidate paths referenced by older manifests. The shared CMake build directory can retain compiler/toolchain cache state.
+
+**Required correction:** Use a per-build-ID output root for CMake, object files, generated stubs, artifacts and staged title, or otherwise provide an equivalent immutable per-run build directory. Preserve previous build outputs and make each manifest refer only to its own artifacts.
+
+#### 4.15.5 P1 — Build log hash is captured before the log is complete
+
+The script redirects output to a still-running tee -a "$build_log" process. PY_POST hashes build_log while redirection is still active, before the finalizer's own output and the final packaged line have been emitted and the tee pipe has closed. The final manifest's build_log entry is therefore not demonstrably the hash of the complete final build log.
+
+**Required correction:** Close the logging pipe and wait for tee before computing the final log hash, or have a parent wrapper generate/finalize the manifest after the build process exits. Label any intermediate log hash as partial.
+
+#### 4.15.6 P1 — C++ log counters are read without synchronization
+
+wp0_llama_log_cb increments g_log.alloc_fail_events, g_log.dev_loss_events, and g_log.graph_err_events while holding g_log.mu. These are plain uint64_t fields, but run_transaction reads them without acquiring the mutex when taking fail_before/dev_loss_before, calculating dev_loss_seen, deciding whether cleanup is safe, and setting zero_alloc_fail.
+
+This is a C++ data race/undefined behavior and can undermine the new device-loss-aware cleanup decision.
+
+**Required correction:** Make these counters atomic with defined loads/increments, or use a consistent mutex-protected snapshot helper. Cleanup decisions must read reliable device-loss state.
+
+#### 4.15.7 P1 — Normal completion cleanup does not check device loss before touching seq1
+
+The new finalize_failure path checks device-loss state and skips seq1 removal when device loss has already been observed. The normal generation-completion path, however, calls llama_memory_seq_rm() and llama_synchronize() before checking whether g_log.dev_loss_events increased; context_unusable is set only afterward.
+
+**Required correction:** Take a synchronized device-loss snapshot before normal cleanup. If device loss occurred, do not call sequence cleanup/probes on the potentially lost/corrupt context; mark it unusable, emit a failure result, and tear it down safely.
+
+#### 4.15.8 P1 — Callback quiescence must be proven before log closure
+
+The callback-side accepting check, closed check under g_log.mu, and file-pointer nulling are useful safeguards. However, the implementation does not explicitly track/drain callbacks already in flight before close_logs returns. Confirm llama_backend_free fully quiesces and joins all possible logger-callback sources before the logger is replaced and streams are closed; otherwise add an in-flight callback drain. A callback that entered before accepting=false must not remain queued against a mutex/global state destroyed at process exit.
+
+The llama.cpp public header documentation states that a null llama_log_set callback routes future logging to stderr and that logger state is global and the setter is not thread-safe. The setter must only be changed after all llama logging activity is quiescent. Preserve the order in which contexts/model/backend are freed before normal-path close_logs(), and verify the same on fatal paths. Confirm the exact behavior against the pinned submodule header during Linux build review.
+
+#### 4.15.9 P2 — Additional one-shot and RAII hardening
+
+- For failures before the output/M4 loops (ctx_init, effective-config, baseline seq1, or context-level skip), the summary sets selected context but leaves selected output/M4 at zero. Record the intended first tuple or explicitly distinguish a context-level pre-case failure from a selected tuple.
+- BatchGuard and SamplerGuard provide RAII destruction, but initialization success is not checked before dereferencing batch arrays or adding samplers. Add allocation/null validation and a controlled terminal failure path.
+- Static brace/parenthesis checks and text-based control-flow checks do not establish C++ compilation, runtime behavior, logger concurrency correctness, or SDK API compatibility.
+
+#### 4.15.10 Review verdict and next gate
+
+**Positive findings:** The one-shot sweep break logic is broadly consistent with the approved scope; it handles a skip and seq0-prefill failure, avoids lifecycle setup in single-tx mode, adds scoped summary fields, and leaves default 16+40 matrix accounting in place. The --wp0-cycles 0 lifecycle guard is present. Python manifest blocks parse and run in the Windows mock/test environment, and the mocked produced-vs-staged EBoot positive/negative comparison behaves as reported.
+
+**Blocking findings:** Mandatory title-asset staging is missing; the manifest does not fail closed for an uninitialized/misidentified llama.cpp submodule; input coverage and build output isolation are insufficient for reproducible builds; the build-log hash is incomplete; C++ counter synchronization and device-loss cleanup need correction; callback quiescence requires proof.
+
+**Current verdict:** Implementation is not ready for cross-build review or PS5 deployment. No cross-build, compiled C++ tests, or runtime tests have been performed. The current source may be corrected in the approved WP0 staging checkout, but keep the app stopped. After these issues are corrected, review the new diff and manifest, then attempt a real Linux/WSL cross-build. PS5 installation/launch remains a separate approval gate.
+
 ## 5. Configuration to preserve
 
 | Setting | WP0 value / decision |
@@ -744,8 +824,8 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |
 | P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Complete as far as available evidence permits — Linux/build/deployed identity remains UNVERIFIED |
 | P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |
-| P0 | Implement reproducible next-build manifest covering WP0/submodule inputs, toolchain/flags and output hashes | Implemented in Windows staging source; real build blocked/unverified |
-| P0 | Implement deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Implemented in Windows staging source; compiled/runtime behavior unverified |
+| P0 | Implement reproducible next-build manifest covering WP0/submodule inputs, toolchain/flags and output hashes | Partial; review found missing inputs, submodule identity fail-open, shared outputs, incomplete log hash |
+| P0 | Implement deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Static path present; C++ counter/device-loss/callback-quiescence corrections required before cross-build |
 | P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
