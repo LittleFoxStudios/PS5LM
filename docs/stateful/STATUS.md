@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Read-only audit of WP0 post-transaction control flow: explain the automatic second pass, its `cycle=-1` state, and why T4 ends during generation. Only after the audit should we design a deterministic one-shot harness mode; do not relaunch WP0 yet.  
-**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4 then captured a second transaction-like pass through first decode and into generation, but no second terminal `tx` was recorded. The owner has stopped WP0; preserve the T4 evidence and do not relaunch before the read-only source audit. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
+**Current gate:** Reconcile Gemini's read-only audit source (`D:\\CODEX\\PS5LM-wp0\\ps5\\wp0_harness\\wp0_harness.cpp`, closed Rev3.2 staging copy) with the exact WP0 source/build used for the installed title. Then review and explicitly approve a scoped deterministic one-transaction mode before any source mutation. WP0 remains stopped; do not relaunch yet.  
+**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4's follow-on pass is explained by Gemini's audit as the next intended M4=4,096 sweep transaction; it reached generation and was stopped by the owner before a terminal result was captured. The automatic matrix execution is expected, not an accidental loop. No dedicated one-shot mode was found in the audited staging source. WP0 remains stopped. The source audit was performed against a Windows staging copy and has not yet been reconciled with the Linux checkout/build source used for the installed title. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -281,6 +281,83 @@ Second-pass diagnostics in the captured interval:
 
 Do not patch, rebuild, relaunch, or integrate production Stateful during this audit. After the audit, propose the smallest deterministic one-shot harness change for explicit approval before implementation. The app being stopped is the current state; keep the saved T4 log intact.
 
+
+### 4.10 Read-only control-flow audit — second pass explained (2026-12-28)
+
+The owner supplied Gemini's read-only audit of:
+
+`D:\\CODEX\\PS5LM-wp0\\ps5\\wp0_harness\\wp0_harness.cpp`
+
+**Source provenance limitation:** Gemini reported that `/home/josh/src/PS5LM-wp0` was inaccessible from its Windows environment (`Wsl/E_ACCESSDENIED`) and audited the Windows staging checkout described as the closed Rev3.2 source. Gemini also reported that `T4.md` was not present under `D:\\CODEX`; its timeline analysis used the previously supplied T4 content. The audited Windows file has not yet been proven byte-identical to the exact Linux WP0 source tree/build used for the installed PS5 title. The source-level findings below are therefore attributed to Gemini's staging-copy audit pending source/build identity reconciliation; do not silently promote them to independently verified facts about the deployed binary.
+
+#### 4.10.1 Explanation of the second pass
+
+**Gemini-reported source finding (FACT within the audited staging checkout):** The main test flow is nested as follows:
+
+`main()` → context-tier loop → output-tier loop → M4-sweep loop → seq0 prefill → `run_transaction()` → emit `tx` → return to the M4-sweep loop.
+
+The reported source locations are `wp0_harness.cpp:998` (`main`), `1095` (context loop), `1129` (output loop), `1130` (M4 loop), `1146` (seq0 prefill), `1153` (transaction call), and `947–991` (terminal `tx` emission).
+
+The first transaction used `ctx_tier=65536`, `out_tier=8192`, `m4_len=1024`. After it returned successfully, the inner M4 loop advanced to `m4_len=4096` for the same context/output pair. The prefix lengths reported by Gemini are:
+- First transaction: `65536 - 8192 - 1024 - 64 = 56256`.
+- Second transaction: `65536 - 8192 - 4096 - 64 = 53184`.
+
+This explains the second seq0 prefill → clone → M4 prefill → first decode → generation sequence in T4. It is the next intended matrix case, not duplicate memory sampling and not evidence of an accidental infinite loop.
+
+**Cycle label:** The sweep transaction passes `cycle=-1` to its memory event lambda and `run_transaction()` call (reported lines 1143 and 1153). Positive cycle indices are reserved for the later lifecycle loop (reported lines 1190–1194). Thus `cycle=-1` labels a non-lifecycle sweep transaction in the audited source.
+
+#### 4.10.2 Default test size and one-shot capability
+
+Gemini reports these defaults and options in the audited source:
+
+| Parameter | Default | Reported source lines |
+|---|---|---|
+| Context tiers | 65,536; 131,072 | 622 |
+| Output tiers | 8,192; 16,384 | 623 |
+| M4 sweep | 1,024; 4,096; 8,192; 16,384 | 624 |
+| Lifecycle cycles | 20 | 51, 625 |
+| Cycle output | 64 | 52, 626 |
+| Generation diagnostic sample interval | 64 tokens | 53 |
+
+With default settings, the intended plan is 16 sweep transactions (`2 × 2 × 4`) plus 40 lifecycle transactions (`2 × 20`) = 56 transactions, assuming no failures/skips.
+
+**Gemini-reported finding:** No dedicated one-shot mode exists. Subsetting the tier/sweep CLI options and setting `--wp0-cycles 0` does not produce a clean one-transaction run in the audited source: the lifecycle block still performs a separate seq0 prefill before its zero-iteration cycle loop, and the mandatory completion logic still compares against the full required matrix/cycle targets.
+
+#### 4.10.3 Why T4 has no second terminal `tx`
+
+Gemini reports that `run_transaction()` emits its `tx` event only after generation, seq1 cleanup, and post-cleanup seq0 checks (reported lines 849–904 and 945–992). Some early returns do not emit a terminal `tx` record (reported lines 768–832 and 865–869).
+
+In T4, the second pass reached `after_first_decode` at `1128784876` µs and the final captured event was at `1151912491` µs: approximately 23.13 seconds into generation. No second `after_gen_peak`, `after_seq1_cleanup`, or `tx` appears in the captured T4.
+
+**Interpretation:** The owner stopped the app while the second transaction was still generating. Its final generation count, cleanup result, and transaction verdict are unknown. Do not classify that second transaction as PASS or FAIL.
+
+#### 4.10.4 Cleanup, log persistence, and shutdown findings
+
+Gemini reports the following from the audited staging source:
+
+- Normal seq1 cleanup removes the working sequence, synchronizes, and verifies the sequence is empty and Kpool cleanup checks pass (reported lines 881–893).
+- Some early transaction failure returns bypass explicit seq1 cleanup and rely on context destruction in `main()` (reported lines 815, 821, 831, 868, and context free at 1251).
+- Log records call `fflush()` immediately after writes, including memory, llama callback, effective-config, transaction, skipped-case and cycle-trend records (reported lines 250, 273, 296, 733, 991, 1091, 1239).
+- Both log files open with mode `"w"`, so relaunch truncates prior logs (reported lines 1008–1009).
+- Normal completion explicitly flushes and closes log files (reported lines 1317–1320); some fatal returns omit explicit fclose and rely on process teardown.
+- No SIGINT/SIGTERM handler is registered. An external app close prevents final summary emission and explicit normal-path fclose, but previously flushed complete JSONL records remain on disk.
+
+These are Gemini-reported source facts for the staging copy, pending reconciliation with the exact deployed source. The T4 capture itself was preserved before the owner stopped the app.
+
+#### 4.10.5 Recommended next change — proposal only, not approved or implemented
+
+**PROPOSAL:** Add an opt-in deterministic one-transaction mode (for example, `--wp0-single-tx`) that:
+1. Runs exactly the first selected context/output/M4 combination and exits the sweep loops immediately after its terminal `tx`.
+2. Skips the lifecycle prefill and lifecycle loop in this mode; separately make `--wp0-cycles 0` skip lifecycle setup/prefill rather than merely executing a zero-iteration loop.
+3. Emits an explicit scope marker such as `single_tx=true` and preserves `required_matrix_complete=false`.
+4. Reports scoped transaction success separately from full-matrix completeness. An intentionally scoped smoke test should not be misrepresented as a full WP0 pass, but should also not be reported as a transaction failure merely because the full matrix was intentionally not run.
+5. Preserves the default invocation's full 56-transaction test behavior.
+
+Before implementation, reconcile the exact audited source against the WP0 Linux checkout and installed build provenance. Then review loop-break/exit behavior, summary semantics, log closure, and regression tests. No implementation, build, app launch, or production integration is authorized by this audit.
+
+**Regression tests proposed:** (a) single-transaction mode emits exactly one terminal `tx`, no lifecycle prefill, and a scoped-success / incomplete-matrix summary; (b) default mode retains the 16+40 execution plan; (c) `--wp0-cycles 0` performs no lifecycle prefill and reports cycle scope accurately; (d) injected transaction failure still records an explicit terminal failure event and cleans seq1 safely; (e) both logs are flushed/closed on all controlled exit paths.
+
+
 ## 5. Configuration to preserve
 
 | Setting | WP0 value / decision |
@@ -393,14 +470,14 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Complete the first 64K / 8K / M4-1K transaction | Complete — `ok=true` |
 | P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
 | P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
-| P0 | Explain the follow-on pass after the first `tx`; T4 shows second seq0 prefill, clone, M4 prefill, first decode, and generation, but no second terminal summary | Pending — read-only source audit required; second pass is not classified PASS/FAIL |
-| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
+| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Pending — source identity not independently verified |
+| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Review/approve a deterministic one-transaction mode proposal, including scoped result semantics and lifecycle prefill guard | Pending — proposal only, no source changes authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
 | P1 | Establish APR hardware activity separately from MoE streaming | Unverified |
 
-The first 64K / 8K / M4-1K transaction passes its generation, clone-equivalence, seq0 preservation, and seq1 cleanup assertions. T4 shows a second transaction-like pass continuing through generation without a terminal summary; the owner has stopped the app after preserving T4. Do not relaunch WP0 or start the matrix until the read-only source audit explains the repeated pass and its termination behavior. The 16-case matrix, 40 lifecycle cycles, total GPU allocation stability, and APR activity remain outstanding or unverified.
+The first 64K / 8K / M4-1K transaction passes its generation, clone-equivalence, seq0 preservation, and seq1 cleanup assertions. Gemini's read-only audit of the Windows staging source explains the T4 follow-on as the intended next M4=4,096 sweep transaction, not an accidental loop. The owner stopped WP0 about 23.13 seconds into that second generation, so no second terminal verdict exists. Before any patch or relaunch, reconcile the audited staging file with the exact Linux WP0 source/build provenance and approve the proposed one-transaction mode. The 16-case matrix, 40 lifecycle cycles, total GPU allocation stability, and APR activity remain outstanding or unverified.
 
 ## 8. Execution boundary
 
