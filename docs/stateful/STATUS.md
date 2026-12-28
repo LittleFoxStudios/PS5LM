@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Preserve the completed first 64K transaction evidence, resolve the follow-on prefill state, then proceed through the remaining context/output/M4 matrix and lifecycle tests  
-**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The second PS5 run completed one 65,536-context / 8,192-output / 1,024-token-M4 transaction with `ok=true`: 8,192 tokens generated, clone-equivalence check passed, committed seq0 tensor/fingerprint/Kpool comparisons matched, and working seq1 was empty after cleanup. This is a successful first transaction, not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
+**Current gate:** Read-only audit of WP0 post-transaction control flow: explain the automatic second pass, its `cycle=-1` state, and why T4 ends during generation. Only after the audit should we design a deterministic one-shot harness mode; do not relaunch WP0 yet.  
+**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4 then captured a second transaction-like pass through first decode and into generation, but no second terminal `tx` was recorded. The owner has stopped WP0; preserve the T4 evidence and do not relaunch before the read-only source audit. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -238,6 +238,49 @@ Memory / allocation telemetry in this transaction:
 
 After the `tx` summary, the scratch log shows new `during_seq0_prefill` memory events at `elapsed_us=876168312`, `883170722`, `889682097`, and `896351971`, still at context 65,536, output tier 8,192, cycle -1. The scratch capture ends during this subsequent prefill. Record its final result and establish its purpose before treating the run as completely idle or advancing the test matrix.
 
+
+### 4.9 T4 follow-on pass and stopped application — 2026-12-28
+
+The owner supplied `LittleFoxStudios/GPT/SCRATCH/T4.md` after the first successful transaction and subsequently confirmed that WP0 was stopped. T4 begins with a process snapshot for PID 183 (`eboot.bin`), 14 threads, `WCHAN=-`, followed by the event log.
+
+The T4 JSONL capture contains 1,136 parseable JSON records and no JSON parse failures. The first terminal transaction remains the same PASS recorded in §4.8:
+
+- First `tx`: `elapsed_us=874736883`, `ok=true`.
+- A new `during_seq0_prefill` begins at `elapsed_us=876168312`, approximately 1.43 seconds after the first `tx` event.
+- The second pass uses the same `run_id=wp0-rev3.2`, `ctx_tier=65536`, `out_tier=8192`, and `cycle=-1`.
+
+Observed second-pass progression:
+
+| Event / phase | elapsed_us | Result |
+|---|---:|---|
+| Second `during_seq0_prefill` begins | 876,168,312 | Started |
+| `after_seq0_prefill` | 1,094,960,908 | Completed |
+| `after_clone` | 1,103,342,141 | Reached |
+| `during_m4_prefill` | 1,108,739,685 | Started |
+| `after_m4_prefill` | 1,128,734,786 | Completed |
+| `after_first_decode` | 1,128,784,876 | Reached |
+| `during_gen` | 1,130,136,868 onward | Active in captured log |
+| Last captured event | 1,151,912,491 | `llama_log` during generation |
+
+No second `tx` summary, `after_gen_peak`, or `after_seq1_cleanup` appears in T4. Therefore the second pass's final generation count, sequence cleanup, and terminal status are unknown. Do not mark it PASS or FAIL. The owner stopped the application after preserving T4; no further WP0 launch should occur until the source-level control-flow audit is complete.
+
+Second-pass diagnostics in the captured interval:
+- 49 memory events were recorded in the second-pass segment; all displayed `dm_valid`, `vk_valid`, and `cpu_valid` flags remained valid.
+- The DM largest-free-block metric remained at 4,406,116,352 bytes in the captured memory samples.
+- No captured llama-log record set `is_alloc_fail`, `is_dev_loss`, or `is_graph_err` to true.
+- These observations are limited to the captured instrumentation. They do not establish total GPU allocation stability, actual MoE allocation, or APR hardware activity.
+
+**Interpretation:** T4 establishes that the harness automatically progressed beyond the first successful transaction into another seq0-prefill → clone → M4-prefill → first-decode → generation sequence. It does **not** establish why this happened or whether it was intended. The persistent `cycle=-1` must be explained from source, not guessed from telemetry. The absence of a second terminal summary is because the available capture ends during generation; no further conclusion should be inferred.
+
+**Next gate — read-only source audit, no mutations:**
+1. Trace the code immediately after emission of the first `tx` event and identify the exact caller/loop that starts the second seq0 prefill.
+2. Explain why this pass retains `cycle=-1` and whether it is a dedicated smoke/repeat path or unintended control flow.
+3. Identify all transaction, pass, cycle, and generation limits, including whether there is a deterministic one-shot mode.
+4. Explain why a second `tx` event was not emitted before T4 ended and whether shutdown/cleanup paths are safe.
+5. Report exact files, line numbers, functions, call chains, and evidence. Keep FACT / PROPOSAL / UNVERIFIED separate.
+
+Do not patch, rebuild, relaunch, or integrate production Stateful during this audit. After the audit, propose the smallest deterministic one-shot harness change for explicit approval before implementation. The app being stopped is the current state; keep the saved T4 log intact.
+
 ## 5. Configuration to preserve
 
 | Setting | WP0 value / decision |
@@ -346,18 +389,18 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Stage mandatory `icon0.png` and selected prebuilt `pic1.dds` during every WP0 build | Complete |
 | P0 | Verify staged asset hashes and DDS header properties | Complete |
 | P0 | Rebuild WP0 and verify complete package / `BUILD_EXIT=0` | Complete |
-| P0 | Preserve the current run's logs before any future relaunch because the harness opens logs in write/truncate mode | Pending |
+| P0 | Preserve the current run's logs before any future relaunch because the harness opens logs in write/truncate mode | Complete — T4 snapshot captured before owner stopped WP0 |
 | P0 | Complete the first 64K / 8K / M4-1K transaction | Complete — `ok=true` |
 | P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
 | P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
-| P0 | Identify and capture the terminal result of the follow-on seq0 prefill visible after the first `tx` record | In progress |
-| P1 | Execute the 16 required context/output/M4 combinations | Not started |
+| P0 | Explain the follow-on pass after the first `tx`; T4 shows second seq0 prefill, clone, M4 prefill, first decode, and generation, but no second terminal summary | Pending — read-only source audit required; second pass is not classified PASS/FAIL |
+| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
 | P1 | Establish APR hardware activity separately from MoE streaming | Unverified |
 
-The first 64K / 8K / M4-1K transaction now passes its generation, clone-equivalence, seq0 preservation, and seq1 cleanup assertions. Do not mark the overall WP0 study complete or start unrelated tests: preserve the current logs, identify the follow-on prefill result, and then continue the planned 16-case matrix and 40 lifecycle cycles. Total GPU allocation stability and APR activity remain separate unverified gates.
+The first 64K / 8K / M4-1K transaction passes its generation, clone-equivalence, seq0 preservation, and seq1 cleanup assertions. T4 shows a second transaction-like pass continuing through generation without a terminal summary; the owner has stopped the app after preserving T4. Do not relaunch WP0 or start the matrix until the read-only source audit explains the repeated pass and its termination behavior. The 16-case matrix, 40 lifecycle cycles, total GPU allocation stability, and APR activity remain outstanding or unverified.
 
 ## 8. Execution boundary
 
