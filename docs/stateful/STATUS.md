@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Reconcile Gemini's read-only audit source (`D:\\CODEX\\PS5LM-wp0\\ps5\\wp0_harness\\wp0_harness.cpp`, closed Rev3.2 staging copy) with the exact WP0 source/build used for the installed title. Then review and explicitly approve a scoped deterministic one-transaction mode before any source mutation. WP0 remains stopped; do not relaunch yet.  
+**Current gate:** Obtain the Linux WP0 source/build provenance evidence (or explicitly accept that deployed Rev3.2 source identity cannot be reconstructed), then approve a scoped deterministic one-transaction design. Do not mutate source or relaunch WP0 until the implementation scope, failure semantics, and test plan are explicitly approved.  
 **Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4's follow-on pass is explained by Gemini's audit as the next intended M4=4,096 sweep transaction; it reached generation and was stopped by the owner before a terminal result was captured. The automatic matrix execution is expected, not an accidental loop. No dedicated one-shot mode was found in the audited staging source. WP0 remains stopped. The source audit was performed against a Windows staging copy and has not yet been reconciled with the Linux checkout/build source used for the installed title. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
@@ -358,6 +358,74 @@ Before implementation, reconcile the exact audited source against the WP0 Linux 
 **Regression tests proposed:** (a) single-transaction mode emits exactly one terminal `tx`, no lifecycle prefill, and a scoped-success / incomplete-matrix summary; (b) default mode retains the 16+40 execution plan; (c) `--wp0-cycles 0` performs no lifecycle prefill and reports cycle scope accurately; (d) injected transaction failure still records an explicit terminal failure event and cleans seq1 safely; (e) both logs are flushed/closed on all controlled exit paths.
 
 
+
+### 4.11 Rev3.2 source/build identity reconciliation and one-shot design review (2026-12-28)
+
+The owner supplied Gemini's read-only reconciliation report for the Windows staging checkout.
+
+#### 4.11.1 Windows staging checkout facts
+
+| Item | Reported value |
+|---|---|
+| Repository root | `D:\\CODEX\\PS5LM-wp0` |
+| Branch | `wp0/sequence-clone-harness` |
+| HEAD | `03eaf691c1012f8d4d99e8107eeef0db5ae8151e` |
+| `git status --short` | `?? ps5/wp0_harness/` (no tracked modifications reported) |
+| Harness source | `ps5/wp0_harness/wp0_harness.cpp` |
+| Source size | 68,718 bytes |
+| LastWriteTimeUtc | 2026-12-28 01:49:11 |
+| Source SHA-256 | `6D3BCF0F01938E0366C1FFDA7AE1223EDD7D83752D6A26A79327E8E34863A9A9` |
+
+The reported harness directory contains `build-wp0-ps5.sh`, `CMakeLists.txt`, `wp0_harness.cpp`, `wp0_probe.h`, `WP0_README.md`, and two probe patch files.
+
+#### 4.11.2 Build script facts
+
+Gemini reports that `ps5/wp0_harness/build-wp0-ps5.sh` resolves its root relative to its own script path (line 10), sets the llama.cpp and output paths under that root (lines 16 and 18), records root HEAD and recursive submodule status in `build/wp0-ps5-r32/logs/baseline.log` (lines 35–37), applies the two WP0 probe patches (lines 40–45), compiles the harness source at line 96, and records executable/package artifact SHA-256 values at lines 210–211.
+
+The script itself was not run in the Windows environment. Gemini reports no `build/`, `logs/`, `baseline.log`, `artifact-sha256.txt`, or built PS5 artifacts exist under the Windows staging checkout.
+
+#### 4.11.3 Source/build identity verdict
+
+**FACT (reported Windows staging state):** The above branch, HEAD, untracked harness directory, source file size/hash, and build-script source-root behavior were inspected in the Windows staging checkout.
+
+**UNVERIFIED:** Gemini's WSL invocation failed with `Wsl/E_ACCESSDENIED`. Therefore it could not inspect:
+- `/home/josh/src/PS5LM-wp0/ps5/wp0_harness/*` and compare the harness source/header/build-script/patch hashes.
+- The Linux build's `baseline.log` and `artifact-sha256.txt`.
+- The actual Linux build output files and their relationship to the deployed PS5 `eboot.bin`.
+- Whether the Windows staging source hash `6D3BCF0F...` is byte-identical to the source compiled into Rev3.2.
+
+The local source/build identity is therefore **not reconciled**. Do not claim the Windows staging file is the exact deployed Rev3.2 source. The Linux build script records the root and submodule revisions and output artifact hashes, but the supplied report does not establish that it recorded a harness-source hash at compile time. A future reproducible build should capture source hashes before compilation as well as artifact hashes afterward.
+
+**Environment check in this ChatGPT session:** Neither `/home/josh/src/PS5LM-wp0` nor `/mnt/d/CODEX/PS5LM-wp0` was mounted/available. No local source file was changed or built.
+
+#### 4.11.4 One-shot implementation proposal — review findings, no authorization
+
+Gemini's proposed `--wp0-single-tx` design is directionally sound: add an opt-in config flag, run one selected sweep case, skip lifecycle setup, mark the result as scoped rather than full-matrix completion, and preserve the default 16+40 plan.
+
+Before implementation, resolve these additional design requirements:
+
+1. **Stop on the first selected case attempt, not merely after `run_transaction()` returns.** The proposed `stop_after_single_tx` flag is set after transaction accounting, but seq0 prefill can fail before `run_transaction()` is called. The one-shot mode must terminate after that first selected case's setup/prefill failure too; it must not silently advance to another context/output/M4 combination.
+2. Define the selected-case/skip semantics. If the first combination is skipped by a prerequisite, specify whether single-tx mode terminates with a scoped skip or advances to the first eligible combination. Record the selected tuple explicitly.
+3. Track a dedicated case-attempt/result state rather than relying only on global transaction counters. Distinguish seq0 prefill failure, transaction failure, scoped pass, scoped fail, and scoped skip.
+4. Keep `required_matrix_complete=false` for intentionally scoped runs. If a one-shot transaction passes, prefer an unambiguous verdict such as `SCOPED_PASS_MATRIX_INCOMPLETE` with `execution_mode=single_tx`; do not label the full WP0 study PASS. The process exit code may be 0 for a valid scoped pass only if all existing consumers are updated/checked to respect `required_matrix_complete=false`.
+5. A `--wp0-cycles 0` run should skip all lifecycle setup and prefill. The full-matrix completeness rules must continue to report that lifecycle coverage is incomplete.
+6. On controlled failure after seq1 may have been populated, attempt `seq_rm` + synchronization and verify cleanup; if cleanup cannot be verified, mark the context unusable and rely on context teardown as the final safety boundary. Ensure sampler/batch resources are released on every path (prefer RAII).
+7. Close logs only after backend callbacks can no longer write to them (e.g. after synchronization/context teardown as appropriate). A mutex-protected `close_logs()` helper alone is insufficient if asynchronous callbacks can still arrive. Ensure each controlled fatal path emits a final fatal/status event before flush/close where safe.
+8. Preserve full default behavior and the mandatory matrix accounting when the opt-in flag is absent.
+
+#### 4.11.5 Required implementation tests
+
+- One-shot happy path with explicit tuple: exactly one selected case, one terminal result, no lifecycle prefill, verified seq1 cleanup, `single_tx=true`, scoped success, and `required_matrix_complete=false`.
+- One-shot with default lists: stops after the first selected tuple and does not run the next M4 size.
+- One-shot seq0-prefill failure: emits scoped failure and exits without advancing to another tuple.
+- One-shot controlled transaction failure: emits explicit failure outcome, attempts seq1 cleanup, records cleanup success/failure, and closes logs safely.
+- One-shot skipped-first-case behavior: matches the documented selection policy and never executes an unintended second case.
+- `--wp0-cycles 0`: completes the sweep matrix but performs no lifecycle setup/prefill; lifecycle completeness remains false.
+- Default invocation: preserves the intended 16 sweep + 40 lifecycle transactions and existing mandatory completeness rules.
+- Log shutdown: controlled exits flush/close after callbacks have stopped; no post-close callback writes occur.
+
+**Status:** Reconciliation is complete as a report but source/build identity remains UNVERIFIED. The one-shot feature remains a proposal only. No WP0 source mutation, build, relaunch, production Stateful integration, or GUI change is authorized by this checkpoint.
+
 ## 5. Configuration to preserve
 
 | Setting | WP0 value / decision |
@@ -470,8 +538,8 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Complete the first 64K / 8K / M4-1K transaction | Complete — `ok=true` |
 | P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
 | P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
-| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Pending — source identity not independently verified |
-| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Review/approve a deterministic one-transaction mode proposal, including scoped result semantics and lifecycle prefill guard | Pending — proposal only, no source changes authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
+| P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Reported; UNVERIFIED — WSL access denied and build logs/artifacts unavailable in Windows staging checkout |
+| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Review/approve deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Design review in progress — proposal only, no source changes authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
