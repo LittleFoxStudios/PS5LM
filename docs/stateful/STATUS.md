@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Establish a reproducible next-build baseline from the explicitly selected WP0 checkout, including pre-build hashes for all WP0 inputs and llama.cpp dirty/untracked inputs, Git/submodule/toolchain/flags manifest, post-build artifact hashes, and package-to-EBoot verification. Separately finalize the deterministic one-transaction design for approval. Rev3.2 deployed-source identity remains UNVERIFIED; do not claim otherwise.  
+**Current gate:** Implement the owner-approved reproducible WP0 build manifest and deterministic `--wp0-single-tx` mode in the candidate checkout `D:\\CODEX\\PS5LM-wp0`; run regression tests and a controlled local build. Produce the diff, manifest and artifact hashes for review. Do not install or launch on PS5 until the owner reviews the results. Rev3.2 deployed-source identity remains UNVERIFIED.  
 **Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The first PS5 transaction passed at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. T4's follow-on pass is explained by Gemini's audit as the next intended M4=4,096 sweep transaction; it reached generation and was stopped by the owner before a terminal result was captured. The automatic matrix execution is expected, not an accidental loop. No dedicated one-shot mode was found in the audited staging source. WP0 remains stopped. The source audit was performed against a Windows staging copy and has not yet been reconciled with the Linux checkout/build source used for the installed title. This is not completion of the 16-case matrix or 40 lifecycle cycles. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
@@ -481,6 +481,74 @@ This is a provenance requirement for the **next** build; it does not retroactive
 
 **Status:** Source/build identity reconciliation is complete as far as available evidence permits, with all Linux/deployed identity verdicts remaining UNVERIFIED. WP0 remains stopped. No source changes, builds, app launches, or production integration are authorized by this checkpoint.
 
+
+### 4.13 Owner approval — reproducible WP0 baseline and deterministic one-shot implementation (2026-12-28)
+
+The owner explicitly approved:
+- Using `D:\\CODEX\\PS5LM-wp0` as the candidate source baseline for the next controlled WP0 revision.
+- Implementing deterministic opt-in one-transaction mode.
+- Adding a reproducible pre-build input manifest and post-build artifact provenance.
+- The reviewed safeguards for failure reporting, seq1 cleanup, lifecycle skipping, and callback-safe log shutdown.
+
+**Important provenance boundary:** This approval does not retroactively prove that the Windows staging source produced the deployed Rev3.2 executable. Rev3.2 source/build/artifact identity remains UNVERIFIED. The Windows checkout is a candidate baseline for a new revision, not a verified reconstruction of the old deployed build.
+
+#### Approved implementation scope
+
+**A. Reproducible build provenance**
+- Record root repository path, branch, HEAD, full porcelain status (including untracked paths), recursive submodule status, and relevant Git diffs.
+- Hash every WP0 build input before build-time patch application: `wp0_harness.cpp`, `wp0_probe.h`, `build-wp0-ps5.sh`, `CMakeLists.txt`, `WP0_README.md`, both probe patches, and any other source/config/resource file actually consumed by the build.
+- Record llama.cpp baseline submodule commit, tracked modifications, untracked build inputs, patch hashes, and post-patch resulting source/diff identity. Do not treat root HEAD as sufficient for untracked WP0 or dirty submodule inputs.
+- Record compiler, linker, SDK/toolchain versions, relevant environment, effective flags/configuration and build command.
+- Hash all output artifacts (`llvm-pie.elf`, `eboot.elf`, `eboot.bin`, `libc.prx`) and staged title assets. Bind outputs to the manifest/build ID and preserve complete logs.
+- Verify the title-staged `eboot.bin` exactly matches the produced artifact before deployment. Do not launch until a separate owner-directed PS5 test step.
+
+**B. Deterministic one-transaction mode**
+- Add opt-in `--wp0-single-tx`; defaults and behavior without the flag must remain unchanged.
+- Run exactly one selected first tuple (context/output/M4 in configured iteration order). Record the selected tuple. Define the first tuple as the selection; if it is skipped or fails prerequisites, terminate with a scoped skip/failure rather than silently advancing to another tuple.
+- Stop after the first selected case attempt even when seq0 prefill fails before `run_transaction()`. Do not set the stop condition only after a successful/returned transaction.
+- Break out of all relevant sweep loops and avoid entering lifecycle setup/prefill.
+- Make `--wp0-cycles 0` skip all lifecycle setup/prefill and cycle execution while keeping lifecycle coverage incomplete in the summary.
+- Emit structured, unambiguous scope/result fields, including `execution_mode`, `single_tx`, selected tuple, case/transaction result, `scoped_tx_ok` where applicable, and `required_matrix_complete=false` for intentionally scoped runs.
+- Use a scoped-success verdict (for example `SCOPED_PASS_MATRIX_INCOMPLETE`) distinct from the full-matrix PASS. A zero process exit for scoped success is allowed only if all consumers and scripts are audited to key on the explicit scope/completeness fields. Scoped failures/skips must not report success.
+- Preserve the default required plan of 16 sweep transactions plus 40 lifecycle transactions, subject to existing documented failure/skip behavior.
+
+**C. Controlled failure, cleanup and resource safety**
+- Ensure every controlled transaction failure has a terminal structured failure outcome and exact reason; failures before `run_transaction()` (such as seq0 prefill) also require an explicit terminal case-level event.
+- Track whether seq1 may contain state. On controlled failure after sequence copy/state mutation may have occurred, attempt sequence removal and synchronization, then verify emptiness/Kpool cleanup where safe.
+- If cleanup cannot be verified, record failure, mark the context unusable, and use context teardown as final boundary rather than continuing another case.
+- Use RAII or equivalent reliable cleanup for sampler/batch resources on all paths.
+- Do not overreach into unsafe cleanup after a confirmed device-loss/corrupt-context condition; document and test that case separately.
+
+**D. Log closure and callback lifetime**
+- Preserve per-record flushes.
+- Ensure callbacks are unregistered, disabled, or otherwise quiesced and synchronized before closing file handles. A mutex alone is not sufficient if new callbacks can still arrive after close.
+- Emit final controlled fatal/summary records where safe; flush and close both logs on controlled exits.
+- Keep abrupt external termination limitations explicit; do not claim a signal-safe shutdown unless a tested mechanism is implemented.
+
+#### Mandatory regression tests before PS5 deployment
+
+1. One-shot happy path: exactly one selected tuple and one terminal case/transaction result; no second M4 case and no lifecycle prefill; seq1 cleanup verified; summary says `single_tx=true`, scoped success, and `required_matrix_complete=false`.
+2. Default-list one-shot: stops after the first configured tuple, not merely after first transaction in a reduced list.
+3. First-case skipped/prerequisite failure: records scoped skip/failure and does not advance to a later tuple.
+4. Seq0-prefill failure: records terminal case failure and does not enter another tuple.
+5. Controlled transaction failure after seq1 mutation: failure reason emitted, cleanup attempted and measured, sampler/batch released, context not reused if cleanup fails.
+6. `--wp0-cycles 0`: full sweep runs but lifecycle setup/prefill is entirely skipped; lifecycle completeness remains false.
+7. Default invocation: retains planned 16+40 transaction accounting and mandatory completeness semantics.
+8. Callback/log shutdown: no callback writes after log closure; controlled exits flush/close both logs and preserve a parseable terminal record.
+9. Build-manifest audit: source/patch/submodule/toolchain/flags input identity and artifact hashes are recorded, and staged EBoot hash matches built EBoot.
+
+#### Workspace and deployment boundaries
+
+- Candidate source root for this approved revision: `D:\\CODEX\\PS5LM-wp0`.
+- Keep production checkout `D:\\CODEX\\PS5LM` and production title `PPSA99575` untouched.
+- Keep WP0 title ID `PPSA99576`.
+- Preserve the existing WP0 source branch and all intentional submodule modifications/untracked inputs. No `git clean`, reset, submodule reset, blanket staging, or unrelated file removal.
+- Do not alter model files, unrelated prompt-cache settings, or use SSD-backed sequence snapshots.
+- Do not integrate production Stateful or modify the normal GUI as part of this task.
+- Build/test artifacts may be generated only in the WP0 checkout's dedicated output directory. The PS5 app remains stopped; no install or launch is part of this approval.
+
+**Approval status:** Owner-approved implementation scope. This authorizes source changes and local WP0 build/test work within the above boundaries. It does not authorize deployment/launch on the PS5, production integration, changes to the production checkout/title, or any destructive Git cleanup. Before any PS5 launch, report the source diff, manifest, build results, artifact hashes, and regression evidence for owner review.
+
 ## 5. Configuration to preserve
 
 | Setting | WP0 value / decision |
@@ -594,7 +662,7 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Verify committed seq0 tensor/fingerprint/Kpool equality after temporary generation | Complete — all true |
 | P0 | Verify working seq1 cleanup / empty Kpool state | Complete — `seq1_empty=true` |
 | P0 | Explain the follow-on pass after the first `tx` | Complete in Gemini's Windows staging-source audit — next intended M4=4,096 sweep case; second pass stopped during generation, no terminal verdict |\n| P0 | Reconcile audited Windows staging source with exact Linux WP0 source/build provenance | Complete as far as available evidence permits — Linux/build/deployed identity remains UNVERIFIED |
-| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Define reproducible next-build manifest covering all WP0/submodule inputs, toolchain/flags, output hashes and installed-title verification | Pending — no build authorized |\n| P0 | Review/approve deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Design review in progress — proposal only, no source changes authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
+| P0 | Audit WP0 post-transaction control flow, `cycle=-1`, generation bounds, and second-pass terminal behavior | Pending — source audit only; no mutations |\n| P0 | Implement reproducible next-build manifest covering WP0/submodule inputs, toolchain/flags and output hashes | Owner-approved — implementation/build in WP0 checkout only |\n| P0 | Implement deterministic one-transaction mode, including prefill-failure stop, skip semantics, scoped result, cleanup and callback-safe log closure | Owner-approved — source implementation and local regression/build work authorized |\n| P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
