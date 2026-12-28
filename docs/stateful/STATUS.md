@@ -327,7 +327,7 @@ With default settings, the intended plan is 16 sweep transactions (`2 × 2 × 4`
 
 Gemini reports that `run_transaction()` emits its `tx` event only after generation, seq1 cleanup, and post-cleanup seq0 checks (reported lines 849–904 and 945–992). Some early returns do not emit a terminal `tx` record (reported lines 768–832 and 865–869).
 
-In T4, the second pass reached `after_first_decode` at `1128784876` µs and the final captured event was at `1151912491` µs: approximately 23.13 seconds into generation. No second `after_gen_peak`, `after_seq1_cleanup`, or `tx` appears in the captured T4.
+In T4, the second pass reached `after_first_decode` at `1128784876` µs; the first captured `during_gen` sample is at `1130136868` µs and the final captured event is at `1151912491` µs. Thus the last event is 23.13 seconds after the `after_first_decode` marker, or approximately 21.78 seconds after the recorded `during_gen` phase began. No second `after_gen_peak`, `after_seq1_cleanup`, or `tx` appears in the captured T4.
 
 **Interpretation:** The owner stopped the app while the second transaction was still generating. Its final generation count, cleanup result, and transaction verdict are unknown. Do not classify that second transaction as PASS or FAIL.
 
