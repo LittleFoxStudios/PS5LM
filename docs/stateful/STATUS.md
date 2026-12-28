@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-28  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Preserve the previous PS5 logs, deploy the fully packaged WP0 title `PPSA99576`, then verify successful model loading on PS5  
-**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented in the local WP0 harness. The latest WP0 build completed with exit code 0 and packaged the required icon and splash DDS with verified hashes. The corrected build has not yet been confirmed through a second PS5 model-load run. Production Stateful integration remains unauthorized.
+**Current gate:** Complete the first 65,536-token seq0 prefill, then verify the remaining prefill/generation/clone-isolation stages; only then begin the full WP0 matrix  
+**Implementation status:** The low-level MoE CPU expert override and mandatory title-asset staging are implemented locally. The latest asset-enabled build completed with `BUILD_EXIT=0`. The second PS5 run has now passed model loading and 65,536-token context initialization; the first 65,536-token seq0 prefill was still in progress at the latest supplied event. Sequence cloning, generation completion, rollback isolation, and the full test matrix remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -60,6 +60,8 @@ WP0 harness/build/runtime work is authorized by `docs/stateful/DESIGN/WP0_CODEX_
 - [x] Validate the splash DDS header (DX10 / DXGI 98, 3840×2160, one mip) during packaging.
 - [x] Rebuild WP0 with the asset-staging change; capture and verify `BUILD_EXIT=0`.
 - [x] Verify the staged icon and splash SHA-256 values match their audited sources.
+- [x] Retest the corrected WP0 executable on PS5 and observe `after_model_load`.
+- [x] Initialize the first 65,536-token context and validate the effective runtime configuration.
 
 ## 4. WP0 runtime diagnosis and correction
 
@@ -151,6 +153,24 @@ The asset-enabled rebuild reported these SHA-256 values:
 The user verified the final staging directory contains `icon0.png` (512×512 RGB PNG), `param.json`, and `pic1.dds` (3840×2160 BC7 DDS). The build-script copy checks and DDS header validation both passed. The icon and splash staged hashes exactly match their audited source hashes.
 
 The latest package is therefore complete with respect to the required title assets. The PS5 runtime has not yet been retested with this build; successful model loading remains unverified.
+
+## 4.6 Second PS5 run — model load and 64K context (2026-12-28)
+
+The owner installed and launched the asset-enabled WP0 package under title ID `PPSA99576`. The process remained alive as `eboot.bin` (PID 183 in the supplied process listing). It had 14 threads and reported state `RUN` / wait channel `ucond` in the supplied diagnostics; a later `procstat` snapshot showed the same PID with 14 threads and `WCHAN=ucond`. Earlier `getblk` / single-thread observations were therefore transient and did not represent the final state.
+
+The new event log (run ID `wp0-rev3.2`) proves:
+- `before_backend_init` at `elapsed_us=360695579`.
+- `before_model_load` at `elapsed_us=360697739`.
+- **`after_model_load` at `elapsed_us=380632885`** — model load succeeded.
+- `before_ctx_init` for `ctx_tier=65536` at `elapsed_us=380638842`.
+- **`after_ctx_init` for `ctx_tier=65536` at `elapsed_us=382159799`** — 65,536-token context initialization succeeded.
+- `effective_config` at `elapsed_us=382160833` reported `valid=true`, `eff_n_ctx=65536`, `eff_n_ctx_seq=65536`, `n_seq_max=2`, `kv_unified=1`, `flash_attn=1`, `fused_kv_rows=1`, K/V cache `q8_0`, batch/ubatch `256/64`, `eff_moe_has_stream=1`, and configured MoE cache budget `5905580032` bytes (5,632 MiB). Actual MoE cache allocation remains unverified.
+
+The next recorded phase was `during_seq0_prefill`, with `ctx_tier=65536` and `out_tier=8192`. The latest supplied event was at `elapsed_us=562675662`. Repeated MoE cache profile messages reported copy counts increasing from 2,400 through 24,000. The supplied llama-log records had `is_alloc_fail=false`, `is_dev_loss=false`, and `is_graph_err=false`. Memory telemetry validity fields (`dm_valid`, `vk_valid`, `cpu_valid`) remained true in the displayed events.
+
+At `after_ctx_init`, telemetry reported `dm_largest_free_block_bytes=4607442944`, `vk_free=0`, `vk_total=13086228480`, and `cpu_free=2291924992`. These are recorded as raw instrumentation values only; they do not by themselves prove total GPU allocation stability. At the latest supplied prefill event, `dm_largest_free_block_bytes=4452253696`. RADV-internal/out-of-scheduler Kpool allocations remain outside complete instrumentation.
+
+**Current interpretation:** Model load and 65K context initialization are confirmed successes. The log has not yet shown completion of seq0 prefill; no generation result, sequence clone, working-sequence removal, rollback, or committed-sequence isolation result has been supplied. Do not mark the sequence-clone feasibility test as passed and do not launch the full matrix yet.
 
 ## 5. Configuration to preserve
 
@@ -260,15 +280,16 @@ WP0 remains headless by design. The normal PS5LM application and GUI are not bei
 | P0 | Stage mandatory `icon0.png` and selected prebuilt `pic1.dds` during every WP0 build | Complete |
 | P0 | Verify staged asset hashes and DDS header properties | Complete |
 | P0 | Rebuild WP0 and verify complete package / `BUILD_EXIT=0` | Complete |
-| P0 | Preserve previous PS5 logs before the next run because the harness opens logs in write/truncate mode | Pending |
-| P0 | Deploy only title `PPSA99576` and verify `after_model_load` / successful model initialization | Pending |
+| P0 | Preserve the current run's logs before any future relaunch because the harness opens logs in write/truncate mode | Pending |
+| P0 | Verify completion of the 65,536-token seq0 prefill and capture its pass/failure result | In progress |
+| P0 | Verify generation, sequence clone, working-sequence cleanup, and committed-sequence isolation on the initial case | Not started |
 | P1 | Execute the 16 required context/output/M4 combinations | Not started |
 | P1 | Execute the 40 lifecycle cycles | Not started |
 | P1 | Validate clone isolation, working-sequence cleanup, and committed-sequence integrity | Not started |
 | P1 | Prove total GPU allocation stability; RADV-internal and out-of-scheduler Kpool allocations remain uninstrumented | Unverified |
 | P1 | Establish APR hardware activity separately from MoE streaming | Unverified |
 
-Do not start the full test matrix until the corrected model has loaded successfully on the PS5. Preserve the logs from each run before another launch.
+Model loading and 65,536-token context initialization have now succeeded. Do not start the full test matrix until the initial prefill, generation, sequence clone, cleanup, and committed-sequence isolation checks have passed. Preserve the current logs before another launch.
 
 ## 8. Execution boundary
 
