@@ -36,6 +36,8 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 
 - WP0_PHASE3_5D_POST_BUILD_AUDIT_PASS.md — corrected owner-run read-only post-build audit: zero audit errors; all three manifests/references, five artifacts, five staged title files, supplementary visual assets and EBOOT/title identity hashes verified; zero actual build-log error matches; 80 unique compiler-warning lines documented without source changes; fresh install/launch and runtime matrix remain pending.
 
+- WP0_PHASE3_5E_LAUNCH_DIAGNOSIS_AND_SCOPE_REANCHOR.md — corrects the official-app versus WP0 termination-hook attribution; records the inconclusive terminal launch, unverified argv/parser/log/model stages, and the read-only WP0 bootstrap diagnosis as the sole next gate. No rebuild, patch, reinstall or further launch authorized.
+
 ## Next review
 
 The WP0 cross-build and corrected post-build integrity audit have passed for build ID `wp0-phase35b-20261229-01`. The owner-run audit reports zero audit errors, zero actual build-log error matches, all five staged title files matching the manifest, all five build artifacts matching their hashes, and produced/staged `eboot.bin` identity. The initial 2-versus-5 inventory discrepancy was an audit-script schema error: `staged_files` is the full title inventory and `staged_title_assets` records the two supplementary visual assets. See [WP0_PHASE3_5D_POST_BUILD_AUDIT_PASS.md](WP0_PHASE3_5D_POST_BUILD_AUDIT_PASS.md).
