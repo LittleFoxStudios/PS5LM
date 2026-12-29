@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-29
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Gemini has completed her independent read-only T5 audit. The reconciled blockers are recorded in `audits/WP0_T5_GEMINI_ADVERSARIAL_AUDIT.md`. The critical new finding is that WP0 `param.json` retains production `PPSA99575` metadata and `WP0_TITLE_ID` is not validated; callback delayed-entry/static lifetime and strict CLI/exception safety are also hard gates. Device-loss normalization, OOM/graph-error cleanup policy, tool-version return-code checks, pinned asset hashes/format validation, and host C++ test execution remain required. Duplicate patch hunks are confirmed, but clean-apply failure is not: the pinned patch helper can skip already-applied patches; clean pinned-checkout test remains unverified. Next proposed step is a bounded targeted implementation pass by Gemini in the isolated WP0 staging checkout, subject to explicit owner approval. Keep WP0 stopped; no PS5 install/launch or production integration.
-**Implementation status:** The first Rev3.2 PS5 smoke transaction remains a genuine historical single-case pass at 65,536 context / 8,192 output / 1,024-token M4 (`ok=true`), including generation, clone equivalence, committed seq0 tensor/fingerprint/Kpool preservation, and seq1 cleanup. It does not complete the 16-case matrix or 40 lifecycle cycles; total GPU allocation stability and APR hardware activity remain unverified. Codex's T5 editing pass is complete and limited to the isolated Windows WP0 staging checkout. T5's package is archived in `LittleFoxStudios/GPT/SCRATCH/T5/wp0_harness`; it is not a published WP0 source branch. Codex reported 16 Python tests, AST parsing and delimiter checks passing, but no C++ compilation/fixture execution, sanitizer run, Bash syntax check, clean pinned patch test, PS5 cross-build or runtime test. Gemini's read-only audit confirms several T4 fixes and identifies production title metadata contamination in WP0 `param.json`, callback lifetime, CLI/exception, device-loss, tool command, and asset-integrity defects. ChatGPT reconciles the duplicate patch-overlap claim as unverified rather than a confirmed failure because the pinned `apply-patches.sh` checks for already-applied patches. No real T5 build manifest exists. WP0 remains stopped; production Stateful integration remains unauthorized.
+**Current gate:** Gemini reports that the owner-approved Phase 2 targeted corrections are complete in the isolated local WP0 harness directory. The report and ChatGPT reconciliation are recorded in audits/WP0_T5_PHASE2_IMPLEMENTATION_REPORT.md. The 19 Python regression tests are reported PASS, but the C++20 fixture was not compiled/run, Bash syntax validation was blocked by WSL access denial, and the POSIX flock branch remains untested. The selected approved pic1.dds and initialized pinned llama.cpp submodule are still missing from the Windows staging checkout; logger API/quiescence semantics and exact clean patch application remain unverified. The metadata transformation now reportedly rejects production title ID PPSA99575, but the external PPSA99576 reference param.json provenance/platform validity still require independent verification. The seven changed files remain reported as local, untracked WP0 harness inputs; ChatGPT has not yet independently inspected the source diff or recomputed the hashes. WP0 remains stopped. Phase 2 did not authorize a PS5 cross-build, install, launch, or production integration.
+**Implementation status:** The first Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a historical single-case pass only; it does not validate the Phase 2 source revision or complete the 16-case matrix / 40 lifecycle cycles. Gemini reports seven Phase 2 source files changed inside D:\CODEX\PS5LM-wp0\ps5\wp0_harness, with 19 Python tests passing and the original param.json, production checkout/title, llama.cpp submodule, Git history/index, and PS5 console untouched. Reported file hashes and detailed test boundaries are preserved in the Phase 2 audit. No C++ compilation, Bash syntax validation, POSIX lock test, clean pinned patch-order test, real PS5 build manifest, cross-build, or runtime test has been completed. Total GPU allocation stability and APR hardware activity remain unverified; production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -863,3 +863,45 @@ Gemini completed the requested Phase 1 read-only audit. No files were modified, 
 **Disputed finding:** the WP0 probe patches contain duplicate hunks, but ChatGPT inspected the pinned base-commit `scripts/apply-patches.sh`, which tries `git apply --reverse --check` before applying a patch. Thus duplicate content does not prove clean-checkout failure. Mark clean patch-order behavior **UNVERIFIED** until tested; do not remove the patch on assumption.
 
 **Next step:** Gemini is proposed for a bounded targeted implementation pass within the isolated WP0 staging checkout, only after explicit owner approval. No source changes are authorized by this checkpoint. Keep production checkout/title `PPSA99575`, user llama.cpp modifications, model files, and console untouched. No WP0 install/launch until source corrections, cross-build, and manifest checks pass.
+
+## 11. Gemini Phase 2 targeted corrections — implementation reported complete (2026-12-29)
+
+The owner explicitly approved Gemini's bounded Phase 2 implementation pass in the isolated D:\CODEX\PS5LM-wp0\ps5\wp0_harness directory. Gemini reports seven files changed there: wp0_harness_safety.hpp, wp0_harness.cpp, wp0_build_support.py, build-wp0-ps5.sh, CMakeLists.txt, tests/wp0_harness_safety_test.cpp, and tests/test_wp0_review.py. No source package has yet been independently re-opened in this checkpoint; exact hashes and full reconciliation are recorded in audits/WP0_T5_PHASE2_IMPLEMENTATION_REPORT.md.
+
+### 11.1 Reported corrections
+
+- **WP0 title identity:** structured staged-JSON transformation and validation; only PPSA99576 accepted, production PPSA99575 rejected. Reported staged metadata derives from D:\CODEX\SCRATCH\PPSA99576\sce_sys\param.json. Verify this reference's provenance and platform validity before packaging; internal consistency alone is insufficient.
+- **Callback lifetime:** logger, failure-counter, and callback-drain state changed to intentionally immortal heap-allocated singletons; closed callback gate rejects delayed entrants; accepted callbacks drain before log files close. This addresses the prior static-destruction hazard, but pinned llama_log_set() semantics and backend logging quiescence remain UNVERIFIED, and the C++ test was not executed.
+- **CLI/exception safety:** strict numeric parsers, unknown/missing option rejection, range checks, and exception boundaries added. Python tests reportedly cover malformed/misspelled options and parsing failures.
+- **Failure cleanup:** case-insensitive device-loss/allocation/graph classification, synchronized failure snapshots, explicit cleanup policy, and context invalidation; memory-clear paths check for device loss.
+- **Tool preflight:** required host/SDK tool checks now fail closed on missing executable, nonzero result, timeout, or invocation exception.
+- **Assets:** approved icon/splash SHA-256 pins and PNG/DDS structural validation added. The exact selected pic1.dds is still missing in the Windows WP0 checkout, so asset staging/build preflight remains blocked.
+- **Host validation and locking:** C++ fixture wired into CMake/CTest; nonblocking lock uses POSIX fcntl.flock and Windows msvcrt.locking. Windows lock test reportedly passes; POSIX path remains untested.
+- **Event/log hygiene:** selected tuple fields are retained on early failures, device-loss exits emit case_failure, and log pointers are nulled after close.
+
+### 11.2 Test and build state
+
+| Check | Current status |
+|---|---|
+| Python syntax and 19 Python regression tests | **PASS — Gemini-reported** |
+| Title-ID/metadata transform, tool failure paths, icon hash/PNG and PNG/DDS validators | **PASS — Gemini-reported Python tests** |
+| Windows lock contention | **PASS — Gemini-reported** |
+| C++20 fixture compile and execution | **BLOCKED** — no host compiler/CMake available |
+| Bash -n | **BLOCKED** — WSL returned Bash/E_ACCESSDENIED |
+| POSIX fcntl.flock path | **UNVERIFIED** |
+| Pinned llama.cpp logger contract and patch sequence | **BLOCKED / UNVERIFIED** — submodule not initialized |
+| Selected splash staging | **BLOCKED** — exact approved pic1.dds missing |
+| PS5 cross-build, real build manifest, install/launch/runtime | **NOT RUN** — outside Phase 2 approval |
+
+The 19-test Python PASS does not establish C++ compilation/runtime correctness, callback concurrency safety, Bash syntax, POSIX locking, clean pinned patch application, or PS5 build/runtime success.
+
+### 11.3 Source hashes and workspace boundary
+
+Gemini supplied SHA-256 hashes for all seven changed files and the original untouched ps5/app/sce_sys/param.json; these are recorded in the Phase 2 audit and have not yet been independently recomputed. Gemini reports root git status --short as ?? ps5/wp0_harness/, with no stage/commit/push/branch change. Production checkout D:\CODEX\PS5LM, original parameter template, patches, llama.cpp submodule, model files, and PS5 console are reported untouched. These boundaries remain agent-reported pending an independent local status/diff check.
+
+### 11.4 Verdict and next gate
+
+**Phase 2 implementation: REPORTED COMPLETE. WP0 build readiness: BLOCKED.** Next gate is independent inspection of the exact seven-file source diff and hash recomputation, verification of the WP0 reference metadata, restoration of the exact approved splash asset, and authorized Linux/WSL host validation (C++20 fixture/CMake/CTest, Bash syntax, and POSIX lock contention). Inspect pinned logger API behavior and patch application only in a separate clean pinned checkout; do not mutate the owner's existing submodule worktree.
+
+No cross-build, PS5 installation, or launch is authorized by the Phase 2 approval. Obtain a separate owner approval after source review and host-validation evidence. The 16 required parameter combinations, 40 lifecycle cycles, total GPU allocation stability, and APR hardware activity remain outstanding or unverified; production Stateful integration remains unauthorized.
+
