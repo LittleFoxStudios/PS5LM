@@ -25,11 +25,12 @@ The local Windows and WSL observations below are reported by Gemini from the use
 | Item | Reference |
 |---|---|
 | `PS5LM/main` | `828786fc645cec64e3fdb2673b673b740384520a` — v0.13.0 release merge |
-| `stateful/v0.13.0-restart` | `a37b59c6dbfc4969138903145912a95857a391c5` |
+| Pre-checkpoint `stateful/v0.13.0-restart` tip | `a37b59c6dbfc4969138903145912a95857a391c5` |
+| `stateful/v0.13.0-restart` after checkpoint publication | `42cbe3aa0d2436560edccf33939b9544496b97a4` |
 | WP0 frozen parent | `03eaf691c1012f8d4d99e8107eeef0db5ae8151e` |
 | llama.cpp gitlink | `d2bceda3de6d61429b885f4f012bc983c6dcfd50` |
 
-The GitHub comparison from the frozen WP0 parent to the current Stateful documentation branch is **40 commits ahead, 0 behind**. The 23 changed paths are all under `docs/stateful/`; no runtime source, build script, or submodule gitlink changes appear in that comparison. This is expected documentation drift, not a reason to update the WP0 code baseline.
+At the start of the Phase 3.4 review, the Stateful documentation branch was at `a37b59c6...`: **40 commits ahead, 0 behind**, with 23 changed paths, all under `docs/stateful/`. Publishing the Phase 3.4 checkpoint added three documentation-only commits. The current branch head is now `42cbe3aa0d2436560edccf33939b9544496b97a4`; the comparison from the frozen WP0 parent is now **43 commits ahead, 0 behind**, with 26 changed paths, all under `docs/stateful/`. No runtime source, build script, or submodule gitlink changes appear in the expanded comparison. This is expected documentation drift, not a reason to update the WP0 code baseline.
 
 Keep the WP0 worktree frozen at `03eaf691...`. Do not merge, rebase, or pull the newer documentation branch into WP0. The local WP0 branch remains unpublished and its harness remains local/untracked.
 
@@ -68,7 +69,7 @@ The harness script resolves these paths by default (environment overrides are op
 - SDK source fork: `$vk/../PS5_PayloadSDK` unless `PS5_PAYLOAD_SDK_FORK` overrides it.
 - RADV archive: `$vk/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a`.
 - PS5 Vulkan headers/CMake package: `$root/.deps/ps5-vk-headers/{include,cmake}`.
-- Supporting PS5_Vulkan inputs include `build/host/ps5-native-tool`, `runtime/libc.prx`, `tooling/native`, `tools/radv-link.sh`, the Prosper​o clang wrapper and SDK linker/binutils.
+- Supporting PS5_Vulkan inputs include `build/host/ps5-native-tool`, `runtime/libc.prx`, `tooling/native`, `tools/radv-link.sh`, the Prospero clang wrapper and SDK linker/binutils.
 - The RADV archive is explicitly checked for `RADV_PS5_SUBMIT_STATS`, supplied by `patches/mesa/0010`.
 
 **SDK-fork requirement clarified:** the frozen parent contains five `patches/sdk/*.patch` files (0001–0005). Therefore the build script's SDK-fork branch is active for this baseline; `PS5_PayloadSDK` is a current required source dependency, not merely a hypothetical conditional dependency. The branch uses the SDK revision file, `git archive`, `tar`, `patch` and `make` to build the patched heap objects.
