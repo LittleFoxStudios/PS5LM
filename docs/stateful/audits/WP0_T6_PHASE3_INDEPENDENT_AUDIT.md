@@ -110,6 +110,18 @@ The transaction catch blocks currently catch `std::exception` and route it to `f
 
 Catch `std::bad_alloc` explicitly before the generic `std::exception` handler and route it to a conservative context-unusable/no-backend-cleanup policy. Add a test that demonstrates this specific classification and decision.
 
+### P1-4 — Host-tool version probes are not portable to common Ubuntu/WSL defaults
+
+**File:** wp0_build_support.py, collect_build_inputs() (host-tool records around lines 647–659)
+
+The host-tool inventory builds every command record with the same argv shape: [tool, "--version"]. The inventory includes both sh and awk.
+
+On a common Ubuntu/WSL setup, /bin/sh is dash; its documented option synopsis does not include a GNU-style --version option. Ubuntu's mawk implementation documents -W version as its version query, and its default MAWK_LONG_OPTIONS behavior is to reject GNU-style long options unless explicitly configured otherwise. The current generic --version invocation therefore fails for these otherwise valid tool implementations. Since preflight treats each unsuccessful tool record as an error, the build can be blocked before patching even when sh and awk are installed and functional.
+
+References: [Ubuntu dash manual](https://manpages.ubuntu.com/manpages/noble/man1/sh.1.html), [Ubuntu mawk manual](https://manpages.ubuntu.com/manpages/resolute/man1/mawk.1.html), [mawk long-option behavior](https://www.invisible-island.net/mawk/manpage/mawk.html).
+
+This is an **environment-dependent static finding**, not a test of the owner's actual WSL distribution. Confirm the exact WSL implementations, then use tool-specific version arguments or portable execution probes such as sh -c 'exit 0' and awk 'BEGIN { exit 0 }'. Add regression tests that emulate dash/mawk-style rejection so the generic probe cannot reappear.
+
 ## 4. Test harness / testability issues
 
 ### P2-1 — C++ fixture assertions can disappear
