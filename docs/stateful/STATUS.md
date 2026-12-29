@@ -2,8 +2,8 @@
 
 **Last updated:** 2026-12-29
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Gemini reports that the owner-approved Phase 2 targeted corrections are complete in the isolated local WP0 harness directory. The report and ChatGPT reconciliation are recorded in audits/WP0_T5_PHASE2_IMPLEMENTATION_REPORT.md. The 19 Python regression tests are reported PASS, but the C++20 fixture was not compiled/run, Bash syntax validation was blocked by WSL access denial, and the POSIX flock branch remains untested. The selected approved pic1.dds and initialized pinned llama.cpp submodule are still missing from the Windows staging checkout; logger API/quiescence semantics and exact clean patch application remain unverified. The metadata transformation now reportedly rejects production title ID PPSA99575, but the external PPSA99576 reference param.json provenance/platform validity still require independent verification. The seven changed files remain reported as local, untracked WP0 harness inputs; ChatGPT has not yet independently inspected the source diff or recomputed the hashes. WP0 remains stopped. Phase 2 did not authorize a PS5 cross-build, install, launch, or production integration.
-**Implementation status:** The first Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a historical single-case pass only; it does not validate the Phase 2 source revision or complete the 16-case matrix / 40 lifecycle cycles. Gemini reports seven Phase 2 source files changed inside D:\CODEX\PS5LM-wp0\ps5\wp0_harness, with 19 Python tests passing and the original param.json, production checkout/title, llama.cpp submodule, Git history/index, and PS5 console untouched. Reported file hashes and detailed test boundaries are preserved in the Phase 2 audit. No C++ compilation, Bash syntax validation, POSIX lock test, clean pinned patch-order test, real PS5 build manifest, cross-build, or runtime test has been completed. Total GPU allocation stability and APR hardware activity remain unverified; production Stateful integration remains unauthorized.
+**Current gate:** The owner-provided T6 Phase 2 package has now passed independent integrity and T5-to-T6 diff reconstruction: all seven SHA-256 hashes match Gemini's report and all seven patch sections reconstruct the uploaded files exactly. Source review confirms the metadata staging transform, immortal callback gate structure, stricter CLI handling, fail-closed tool checks, pinned asset validation and build-lock implementation. However, three P1 source defects remain: broad `oom` substring matching can falsely classify ordinary log lines; cleanup re-checks only device loss and can continue backend calls after new allocation/graph errors; and `std::bad_alloc` is caught as an ordinary transaction exception that may take the cleanup-allowed path. C++ fixture correctness/self-containment and a few CLI validation details also need work. The 19 Python tests are present in the supplied transcript as PASS, but C++20 fixture execution, Bash syntax, POSIX lock, pinned logger contract/patch sequence and splash staging remain blocked or unverified. WP0 remains stopped; no PS5 cross-build, install, launch or production integration is authorized.
+**Implementation status:** The first Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a historical single-case pass only; it does not validate T6 or complete the 16-case matrix / 40 lifecycle cycles. The T6 package's seven file hashes and exact T5-to-T6 patch reconstruction were independently verified; detailed source findings are recorded in audits/WP0_T6_PHASE3_INDEPENDENT_AUDIT.md. Gemini's 19-test Python result is recorded but not independently re-executed in this audit. No C++ compilation, Bash syntax validation, POSIX lock test, clean pinned patch-order test, real PS5 build manifest, cross-build or runtime test has been completed. The selected pic1.dds is still reported missing in the Windows staging checkout and the pinned llama.cpp submodule remains uninitialized there. Total GPU allocation stability and APR hardware activity remain unverified; production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -897,11 +897,54 @@ The 19-test Python PASS does not establish C++ compilation/runtime correctness, 
 
 ### 11.3 Source hashes and workspace boundary
 
-Gemini supplied SHA-256 hashes for all seven changed files and the original untouched ps5/app/sce_sys/param.json; these are recorded in the Phase 2 audit and have not yet been independently recomputed. Gemini reports root git status --short as ?? ps5/wp0_harness/, with no stage/commit/push/branch change. Production checkout D:\CODEX\PS5LM, original parameter template, patches, llama.cpp submodule, model files, and PS5 console are reported untouched. These boundaries remain agent-reported pending an independent local status/diff check.
+At the time the Phase 2 report was first checkpointed, the seven SHA-256 values had not yet been independently recomputed. This was superseded by the read-only T6 Phase 3 audit: all seven T6 source-file hashes now independently match Gemini's report, and the complete supplied seven-file diff reconstructs all seven files exactly from the archived T5 blobs. See Section 12 and audits/WP0_T6_PHASE3_INDEPENDENT_AUDIT.md.
+
+Gemini reports root git status --short as ?? ps5/wp0_harness/, with no stage/commit/push/branch change. The original production checkout, parameter template, patches, llama.cpp submodule, model files and PS5 console remain agent-reported untouched; this audit did not inspect the local Windows filesystem or independently verify those local non-modification claims.
 
 ### 11.4 Verdict and next gate
 
-**Phase 2 implementation: REPORTED COMPLETE. WP0 build readiness: BLOCKED.** Next gate is independent inspection of the exact seven-file source diff and hash recomputation, verification of the WP0 reference metadata, restoration of the exact approved splash asset, and authorized Linux/WSL host validation (C++20 fixture/CMake/CTest, Bash syntax, and POSIX lock contention). Inspect pinned logger API behavior and patch application only in a separate clean pinned checkout; do not mutate the owner's existing submodule worktree.
+**Phase 2 implementation: REPORTED COMPLETE. WP0 build readiness: BLOCKED.** The independent T6 source audit has now superseded the source-diff/hash review gate. Its remaining P1/P2 findings and next actions are recorded in Section 12 and audits/WP0_T6_PHASE3_INDEPENDENT_AUDIT.md.
 
-No cross-build, PS5 installation, or launch is authorized by the Phase 2 approval. Obtain a separate owner approval after source review and host-validation evidence. The 16 required parameter combinations, 40 lifecycle cycles, total GPU allocation stability, and APR hardware activity remain outstanding or unverified; production Stateful integration remains unauthorized.
+No cross-build, PS5 installation, or launch is authorized by the Phase 2 approval. Obtain a separate owner approval for any additional source-correction phase and later for a cross-build. The 16 required parameter combinations, 40 lifecycle cycles, total GPU allocation stability, and APR hardware activity remain outstanding or unverified; production Stateful integration remains unauthorized.
 
+## 12. T6 Phase 3 independent source audit (2026-12-29)
+
+The owner supplied [LittleFoxStudios/GPT — SCRATCH/T6](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/T6), containing the seven Phase 2 source files, an 80,433-byte unified diff against T5, a test transcript and the WP0 reference `PPSA99576/sce_sys/param.json`. The full read-only audit is preserved in [audits/WP0_T6_PHASE3_INDEPENDENT_AUDIT.md](audits/WP0_T6_PHASE3_INDEPENDENT_AUDIT.md).
+
+### 12.1 Integrity and diff reconstruction — PASS
+
+- Independently recomputed SHA-256 for all seven Phase 2 files; all seven exactly match Gemini's reported hashes.
+- Compared the archived T5 and T6 Git blobs for each file.
+- Applied each corresponding section of `PHASE2_VS_T5.diff` to the T5 text; all seven reconstructed outputs match the T6 files exactly.
+- The package contains exactly the seven expected changed-file sections. This establishes package integrity and diff consistency, not compilation or runtime correctness.
+
+### 12.2 Source corrections confirmed
+
+- **Callback gate:** accepted callbacks hold a lease; shutdown closes admission and waits; callback-reachable logger/counter/gate objects are immortal; logs close after the gate drains. The exact pinned llama.cpp `llama_log_set()` dispatch/quiescence semantics remain UNVERIFIED because the submodule was not initialized or inspected.
+- **Title metadata:** staging uses the existing app `param.json` as its template, then replaces and validates `titleId`, `conceptId`, `contentId` and localized `titleName`. The supplied T6 WP0 reference and fetched production template differ in exactly these four fields; other JSON values match. The WP0 ID is restricted to `PPSA99576`, and `PPSA99575` is rejected. This supports source-level transformation consistency, not PS5 package/platform acceptance.
+- **CLI, build tooling and assets:** unknown/missing flags and malformed numeric values are rejected; required host/SDK tool checks fail closed; asset hashes and PNG/DDS headers are pinned/validated; per-build paths and a cross-platform lock wrapper are present; the fixed context/output/M4 matrix and 20-cycle default are unchanged.
+- Device-loss checks now follow both sweep and lifecycle `llama_memory_clear()` calls; failure-policy recording and context invalidation were added.
+
+### 12.3 Remaining source defects
+
+**P1 — OOM classifier false positives:** `classify_llama_log_line()` checks for the substring `oom`, which also occurs in ordinary words such as `room`, `classroom` and `zoom`. A benign message can therefore increment the allocation-failure counter and alter cleanup/verdict telemetry. Replace this with phrase or token-boundary matching and add negative tests.
+
+**P1 — cleanup only re-checks device loss:** the initial cleanup decision uses allocation/graph counters captured at transaction entry, but after sequence removal, synchronization and cleanup probes the code rechecks only device loss. A new allocation or graph failure during cleanup may be followed by more backend calls and may not set `context_unusable`. Use a unified failure baseline; re-check device-loss, allocation-failure and graph-error state after every backend operation; stop immediately and mark the context unusable on any prohibited failure.
+
+**P1 — host `std::bad_alloc` handling:** transaction catch blocks route `std::bad_alloc` through generic `std::exception` handling and `finalize_failure(..., true)`. This can permit backend cleanup after host allocation failure. Add a specific `std::bad_alloc` branch that selects a conservative no-backend-cleanup/context-unusable path.
+
+**P2 — parser completeness:** cache-type arguments `-ctk` and `-ctv` still accept arbitrary strings, and `parse_kv_type()` silently falls back to Q8_0 for unknown values. Individual zero entries in tier lists are not rejected.
+
+**P2 — C++ test validity:** the fixture relies entirely on `assert()`, so `NDEBUG` builds can compile the checks out. Its callback test sets a flag before entering `close_and_wait()` and sleeps, without first waiting for the gate to become closed; scheduling can allow a false-positive pass. Make assertions release-safe, wait for observable gate closure and use bounded synchronization.
+
+**P2 — CMake test target is not standalone:** the CMake project unconditionally declares the main harness target and references the llama.cpp SHA256 source even when only the independent safety fixture is desired. An uninitialized submodule can prevent CMake generation. The shell build script does not configure this harness CMake project or run CTest. Split/guard the host fixture project and link portable thread support, then execute it.
+
+**P2 — build lock and Python-test hygiene:** POSIX `flock` was not exercised. The shell recursion marker `WP0_BUILD_LOCK_HELD=1` is caller-settable and can bypass lock acquisition if pre-set. The reported Python lock test passes but emits two ResourceWarnings for unclosed subprocess pipe readers.
+
+### 12.4 Validation boundary and next gate
+
+The supplied test transcript reports Python syntax and 19 Python regression tests PASS (19 tests, 8.653 seconds). The transcript also records two unclosed-pipe ResourceWarnings. Bash `-n` was BLOCKED by WSL access denial; C++20 fixture compile/run was BLOCKED because no compiler/CMake was in PATH; selected `pic1.dds` is missing in the Windows checkout; pinned llama.cpp/logger contract and clean patch application remain BLOCKED/UNVERIFIED.
+
+No build or test was run by the reviewer. No cross-build, manifest, deployment, install, launch, APR activity, or full GPU allocation test was performed. The 16 parameter combinations and 40 lifecycle cycles remain outstanding.
+
+**Current verdict: T6 integrity PASS; source review found three P1 corrections; WP0 build readiness BLOCKED.** The next phase should be an owner-approved, narrowly scoped correction pass for P1-1 through P1-3, followed by a standalone assertion-safe C++ host test path and Linux/WSL validation (C++20 fixture/CTest, Bash syntax and POSIX lock). Restore the exact approved splash asset and inspect the pinned logger contract/patch sequence in a separate clean pinned checkout. Do not mutate the owner's existing submodule worktree. No PS5 cross-build, install, launch or production integration is authorized by this audit.
