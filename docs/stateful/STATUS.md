@@ -15,7 +15,9 @@
 | Baseline version | 0.13.0 |
 | Baseline commit | 828786fc645cec64e3fdb2673b673b740384520a |
 | Documentation / design branch | stateful/v0.13.0-restart |
-| Previous documentation checkpoint before Phase 3.4 | a37b59c6dbfc4969138903145912a95857a391c5 (`docs(stateful): update WP0 next audit gate`; 40 commits ahead of frozen WP0 parent, all compared paths under `docs/stateful/`) |
+| Previous documentation checkpoint before Phase 3.4 | a37b59c6dbfc4969138903145912a95857a391c5 (`docs(stateful): update WP0 next audit gate`; pre-checkpoint branch tip) |
+| Current documentation branch HEAD after Phase 3.4 checkpoint | 42cbe3aa0d2436560edccf33939b9544496b97a4 |
+| Current docs-only distance from frozen WP0 parent | 43 commits ahead, 0 behind; 26 compared paths, all under `docs/stateful/` |
 | Local WP0 parent/root HEAD reported by owner | 03eaf691c1012f8d4d99e8107eeef0db5ae8151e |
 | Pinned llama.cpp submodule | d2bceda3de6d61429b885f4f012bc983c6dcfd50 |
 | Local WP0 work branch | wp0/sequence-clone-harness (not published; GitHub branch search returned no match) |
@@ -988,7 +990,7 @@ The local Windows and WSL observations below are reported by Gemini from the use
 | WP0 frozen parent | `03eaf691c1012f8d4d99e8107eeef0db5ae8151e` |
 | llama.cpp gitlink | `d2bceda3de6d61429b885f4f012bc983c6dcfd50` |
 
-The GitHub comparison from the frozen WP0 parent to the current Stateful documentation branch is **40 commits ahead, 0 behind**. The 23 changed paths are all under `docs/stateful/`; no runtime source, build script, or submodule gitlink changes appear in that comparison. This is expected documentation drift, not a reason to update the WP0 code baseline.
+At the start of the Phase 3.4 review, the Stateful documentation branch was at `a37b59c6...` (40 commits ahead, 0 behind; 23 compared paths, all under `docs/stateful/`). The three Phase 3.4 checkpoint commits are documentation-only. The current branch head is `42cbe3aa0d2436560edccf33939b9544496b97a4`; the comparison from the frozen WP0 parent is now 43 commits ahead, 0 behind, with 26 compared paths, all under `docs/stateful/`. No runtime source, build script or submodule gitlink changed. This is expected documentation drift, not a reason to update the WP0 code baseline.
 
 Keep the WP0 worktree frozen at `03eaf691...`. Do not merge, rebase, or pull the newer documentation branch into WP0. The local WP0 branch remains unpublished and its harness remains local/untracked.
 
