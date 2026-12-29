@@ -23,6 +23,8 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 - WP0_T5_IMPLEMENTATION_REVIEW.md — T5 source-review checkpoint: improvements confirmed, remaining blockers, validation limits, and Gemini's next read-only review scope.
 - WP0_T5_GEMINI_ADVERSARIAL_AUDIT.md — Gemini's independent read-only T5 audit and ChatGPT reconciliation, including the production title-identity blocker, callback lifetime, strict CLI/device-loss/tool/asset gaps, and the duplicate-patch finding kept unverified.
 
+- WP0_T5_PHASE2_IMPLEMENTATION_REPORT.md — Gemini's owner-approved Phase 2 correction report and ChatGPT reconciliation, including reported 19-test Python PASS, remaining C++/Bash/WSL/splash/submodule blockers, source hashes, and the independent-review gate.
+
 ## Next review
 
-Gemini's independent T5 read-only review is recorded in WP0_T5_GEMINI_ADVERSARIAL_AUDIT.md; ChatGPT's reconciliation is included there. Gemini has no GitHub access, so ChatGPT and the project owner independently verify repository facts. The next proposed phase is a bounded targeted implementation pass in the isolated WP0 staging checkout, but it requires explicit owner approval. Do not build or launch WP0 until the remaining blockers are closed.
+Gemini's Phase 1 read-only T5 audit is recorded in WP0_T5_GEMINI_ADVERSARIAL_AUDIT.md. Her owner-approved Phase 2 implementation report and ChatGPT reconciliation are recorded in WP0_T5_PHASE2_IMPLEMENTATION_REPORT.md. The 19 Python tests are reported PASS, but the C++ fixture, Bash syntax, POSIX lock path, pinned logger contract, exact patch application, splash staging, and PS5 build/runtime remain blocked or unverified. Next gate is independent source-diff review and authorized Linux/WSL host validation; no cross-build or PS5 install/launch until a separate owner approval.
