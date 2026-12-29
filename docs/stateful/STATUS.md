@@ -2,9 +2,9 @@
 
 **Last updated:** 2026-12-29  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
-**Current gate:** Phase 3.1 isolated host validation is complete and PASS at its stated scope. The owner reports successful C++20 safety-fixture compile/run, standalone execution of the extracted emergency JSON escaping helper, Bash syntax validation, and 21/21 Python tests. These checks do not constitute a full WP0 executable build. The complete T7 source package and its hashes have not yet been independently fetched/recomputed; the Linux tool-preflight portability concern, exact pinned llama.cpp logger callback contract, clean pinned patch-order validation, and approved splash-asset availability remain open. **WP0 remains stopped.** No PS5 cross-build, install, launch, or production integration is authorized.
+**Current gate:** Phase 3.4 read-only toolchain readiness audit is complete. The T10 package is published and its nine payload-file SHA-256 values independently match its manifest. The verdict is **NOT READY for a WP0 PS5 cross-build from the inspected Windows sandbox**: the required PS5 SDK/Vulkan/RADV dependency paths and cross-build tools were reported absent from both Windows checkouts, while WSL inspection was blocked by `Wsl/E_ACCESSDENIED`. The Linux/WSL toolchain outside this sandbox remains UNVERIFIED. Phase 3.3B actual WP0 llama.cpp submodule initialization is reported complete at the exact pinned SHA; T9's 63-patch replay passed on a disposable copy but did not execute the patch helper itself. **WP0 remains STOPPED.** No cross-build, install, launch, full matrix, or production integration is authorized by this checkpoint.
 
-**Implementation status:** The earlier Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a historical single-case pass only; it does not establish the full 16-case matrix or 40 lifecycle cycles. Phase 2.1.1–2.1.3 corrections are represented in owner-supplied diffs and reviewed at source level in this conversation. Phase 3.1 host results are recorded in [audits/WP0_PHASE3_1_HOST_VALIDATION_CHECKPOINT.md](audits/WP0_PHASE3_1_HOST_VALIDATION_CHECKPOINT.md); all execution and staged-file parity details remain owner-reported until T7 is published and independently verified. The safety fixture and extracted helper were compiled separately, not the complete `wp0_harness.cpp` linked against pinned llama.cpp/PS5 SDK. Total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
+**Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9 records a 63/63 patch replay on a disposable copy. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md). Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -15,17 +15,18 @@
 | Baseline version | 0.13.0 |
 | Baseline commit | 828786fc645cec64e3fdb2673b673b740384520a |
 | Documentation / design branch | stateful/v0.13.0-restart |
-| Previous documentation checkpoint | 30637129374a4d9d84a70d3d59f993e65f760c71 (`docs(stateful): checkpoint WP0 runtime diagnosis`) |
+| Previous documentation checkpoint before Phase 3.4 | a37b59c6dbfc4969138903145912a95857a391c5 (`docs(stateful): update WP0 next audit gate`; 40 commits ahead of frozen WP0 parent, all compared paths under `docs/stateful/`) |
 | Local WP0 parent/root HEAD reported by owner | 03eaf691c1012f8d4d99e8107eeef0db5ae8151e |
 | Pinned llama.cpp submodule | d2bceda3de6d61429b885f4f012bc983c6dcfd50 |
 | Local WP0 work branch | wp0/sequence-clone-harness (not published; GitHub branch search returned no match) |
 
-The local WP0 worktree previously reported root status:
-- Modified submodule entry `third_party/llama.cpp`.
-- Untracked `ps5/wp0_harness/`.
-- The llama.cpp submodule contains numerous intentional source modifications and untracked helper files. Preserve all of them.
+T10's latest local checkout snapshot (Gemini-reported; not directly inspectable by ChatGPT) supersedes the older local submodule state recorded in earlier audit sections:
+- WP0 root worktree: `D:\\CODEX\\PS5LM-wp0`, branch `wp0/sequence-clone-harness`, HEAD `03eaf691c1012f8d4d99e8107eeef0db5ae8151e`; no tracked changes and only untracked `ps5/wp0_harness/`.
+- WP0 `third_party/llama.cpp`: initialized in the standard worktree submodule location, detached and clean at exact gitlink `d2bceda3de6d61429b885f4f012bc983c6dcfd50`, with no `ps5lm-patches` stamp (reported unpatched).
+- WP0 `third_party/ps5-homebrew-ui`: the required `sce_sys/pic1.dds` is present; the full UI/OpenGL implementation is not required by the headless WP0 harness. `third_party/ftpsrv` is empty and not required by WP0.
+- Production checkout `D:\\CODEX\\PS5LM`: reported clean at `03eaf691...`, with its llama.cpp submodule clean at the exact pinned SHA.
 
-The documentation branch is separate from the local WP0 worktree. Updating this file does not publish the WP0 harness or the modified llama.cpp submodule. Do not use blanket staging, `git clean`, reset, submodule reset, or cleanup commands.
+The GitHub documentation branch is separate from the frozen local WP0 worktree. The current remote documentation branch is at `a37b59c6...`, 40 commits ahead of the WP0 parent and documentation-only in the independently checked comparison. Keep WP0 frozen; do not pull, merge or rebase it to that newer docs head. Do not use blanket staging, `git clean`, reset, submodule reset, or cleanup commands.
 
 ## 2. WP0 mission and boundaries
 
@@ -962,3 +963,126 @@ The owner reports that Phase 3.1 isolated host validation passed in a Linux sand
 **Next phase — Phase 3.2 integration-readiness audit:** Begin read-only. Publish a complete T7 package (seven files, full T6-to-T7 diff, change history, hashes, and validation transcript); independently verify its hashes and reconstruction; inspect the exact pinned llama.cpp logger setter/dispatch contract and clean patch application in a separate checkout; exercise the Linux host-tool preflight using the actual intended `sh` and `awk`; and verify the approved splash asset. Do not touch the owner's existing llama.cpp worktree. Any source correction must be separately bounded and reviewed. A PS5 cross-build requires separate explicit approval after these gates pass; installation, launch, and production integration remain separate approvals.
 
 **Current disposition:** WP0 STOPPED. No cross-build, install, launch, full matrix run, 40-cycle run, or production integration is authorized by this checkpoint.
+
+## 14. WP0 Phase 3.4 — Read-only toolchain readiness (2026-12-29)
+
+## 1. Outcome
+
+**Phase 3.4 read-only audit: COMPLETE.**  
+**T10 package integrity: PASS (9/9 SHA-256 entries).**  
+**WP0 PS5 cross-build readiness from the Windows sandbox: NOT READY.**  
+**WP0 remains STOPPED. No PS5 cross-build, install, launch, full matrix, or production Stateful integration is authorized by this checkpoint.**
+
+The T10 evidence package is published at [LittleFoxStudios/GPT — SCRATCH/T10](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/T10). ChatGPT independently fetched all nine payload files and recomputed their SHA-256 digests against `SHA256SUMS.txt`; all nine match. The checksum file itself is excluded from its own manifest by design.
+
+The local Windows and WSL observations below are reported by Gemini from the user's environment. ChatGPT independently checked the published GitHub state and source requirements, but cannot directly inspect `D:\CODEX\` or the user's WSL filesystem. Do not upgrade those local observations into a claim about every available Linux machine.
+
+## 2. Git alignment and preserved baseline
+
+### GitHub references independently checked
+
+| Item | Reference |
+|---|---|
+| `PS5LM/main` | `828786fc645cec64e3fdb2673b673b740384520a` — v0.13.0 release merge |
+| `stateful/v0.13.0-restart` | `a37b59c6dbfc4969138903145912a95857a391c5` |
+| WP0 frozen parent | `03eaf691c1012f8d4d99e8107eeef0db5ae8151e` |
+| llama.cpp gitlink | `d2bceda3de6d61429b885f4f012bc983c6dcfd50` |
+
+The GitHub comparison from the frozen WP0 parent to the current Stateful documentation branch is **40 commits ahead, 0 behind**. The 23 changed paths are all under `docs/stateful/`; no runtime source, build script, or submodule gitlink changes appear in that comparison. This is expected documentation drift, not a reason to update the WP0 code baseline.
+
+Keep the WP0 worktree frozen at `03eaf691...`. Do not merge, rebase, or pull the newer documentation branch into WP0. The local WP0 branch remains unpublished and its harness remains local/untracked.
+
+### Local checkout snapshot reported in T10
+
+Gemini reports the following read-only observations:
+
+- `D:\CODEX\PS5LM-wp0` is a linked worktree on `wp0/sequence-clone-harness`, at `03eaf691...`, with no tracked changes and only untracked `ps5/wp0_harness/`.
+- Phase 3.3B is now reported **COMPLETE**: the WP0 `third_party/llama.cpp` submodule is populated, detached, clean and at exact gitlink `d2bceda3...`; standard worktree submodule metadata is used and the `ps5lm-patches` stamp is absent. It is reported unpatched.
+- The `third_party/ps5-homebrew-ui` directory contains the required `sce_sys/pic1.dds` asset; its full UI implementation is not required by the headless WP0 build. `third_party/ftpsrv` is empty and is not a WP0 build dependency.
+- The production checkout `D:\CODEX\PS5LM` is reported clean at `03eaf691...`, with its llama.cpp submodule clean at the same pinned SHA.
+
+These local checkout facts are Gemini-reported, not directly verified by ChatGPT against the user's filesystem. T9's earlier dependency-initialization report recorded the operation as blocked inside the Windows sandbox; T10's later checkout snapshot supersedes that earlier status and reports the actual WP0 submodule initialized outside the blocked session.
+
+## 3. T9 prerequisite evidence carried forward
+
+The T9 evidence package records an isolated replay against a disposable copy beginning at exact pinned llama.cpp commit `d2bceda3...`:
+
+- 62 prerequisite patches plus the canonical WP0 probe patch: **63/63 applied**.
+- **0 skipped**, **0 SHA-256 mismatches**, and no reported patch failure.
+- Disposable-copy diff summary: 83 files changed, 19,729 insertions and 1,001 deletions.
+- The overlapping `wp0-probe-hooks-r32.patch` was excluded from application; its reverse-check passed after the canonical patch.
+
+Important limit: T9 did **not** execute `scripts/apply-patches.sh` directly. It manually rehearsed the patch algorithm in a disposable copy. It therefore does not validate the helper's Bash runtime/path behaviour, nor does it constitute a PS5 cross-build.
+
+## 4. WP0 build-input cross-check
+
+ChatGPT compared T10's dependency description against the published T8.2 WP0 harness source snapshot and the frozen PS5LM parent tree.
+
+### Required PS5 dependencies
+
+The harness script resolves these paths by default (environment overrides are optional where shown):
+
+- PS5_Vulkan root: `$root/.deps/src/PS5_Vulkan` unless `PS5_VULKAN_ROOT` overrides it.
+- Payload SDK: `$vk/.deps/native/ps5-payload-sdk`; the script exports `PS5_PAYLOAD_SDK` after resolving the path.
+- SDK source fork: `$vk/../PS5_PayloadSDK` unless `PS5_PAYLOAD_SDK_FORK` overrides it.
+- RADV archive: `$vk/.deps/native/radv-release/lib/libvulkan_radeon.ps5.a`.
+- PS5 Vulkan headers/CMake package: `$root/.deps/ps5-vk-headers/{include,cmake}`.
+- Supporting PS5_Vulkan inputs include `build/host/ps5-native-tool`, `runtime/libc.prx`, `tooling/native`, `tools/radv-link.sh`, the Prosper​o clang wrapper and SDK linker/binutils.
+- The RADV archive is explicitly checked for `RADV_PS5_SUBMIT_STATS`, supplied by `patches/mesa/0010`.
+
+**SDK-fork requirement clarified:** the frozen parent contains five `patches/sdk/*.patch` files (0001–0005). Therefore the build script's SDK-fork branch is active for this baseline; `PS5_PayloadSDK` is a current required source dependency, not merely a hypothetical conditional dependency. The branch uses the SDK revision file, `git archive`, `tar`, `patch` and `make` to build the patched heap objects.
+
+### Host tools explicitly checked by WP0 preflight
+
+The T10 table omitted several host tools from the harness's own `collect_build_inputs()` preflight. The required set includes:
+
+- `python3`, `cmake`, `ninja`, `glslc`, `clang`, `clang++` (or configured overrides).
+- `bash`, `sh`, `env`, `git`, `tee`, `grep`, `awk`, `sort`, `find`.
+- `make`, `patch`, `tar`, `sed`, `cp`, `chmod`, `sha256sum`.
+
+The T10 inventory should be supplemented with `sh`, `env`, `tee`, `sed`, `cp` and `chmod` when the Linux environment is checked. The script also uses ordinary shell/coreutils commands during execution.
+
+### Dependencies that are not required for WP0
+
+- The full `ps5-homebrew-ui` UI/OpenGL implementation and the `ps5-opengl` SDK are not used by the headless WP0 harness.
+- The WP0 title still requires the pinned `icon0.png` and `pic1.dds` assets. The source map resolves `pic1.dds` from `third_party/ps5-homebrew-ui/sce_sys/pic1.dds`.
+- `third_party/ftpsrv`, application artwork/font-generation tools, and the normal app's loopback FTP packaging are not required for WP0.
+
+### Patch-helper safety
+
+`build-wp0-ps5.sh` directly invokes `scripts/apply-patches.sh` against the WP0 llama.cpp submodule. The helper contains a conditional path that removes its patch stamp and executes `git reset --hard HEAD` plus `git clean -fd` when it considers a previously patched tree's patch set non-append-only and the tree is not marked as manually edited.
+
+T10 reports the actual WP0 submodule is currently clean, exact-pinned and has no patch stamp. That is a useful precondition, but the build helper still mutates the WP0 submodule by applying the 63-patch set and writing its stamp. Do not run it until a separate cross-build approval is given. Never run it against production or an unrelated/dirty submodule.
+
+## 5. Phase 3.4 environment findings
+
+Gemini reports that, under both Windows checkouts, all 13 expected `.deps` paths were absent, including PS5_Vulkan, PS5_PayloadSDK, PS5_Mesa/RADV, the RADV archive, `ps5-native-tool`, `libc.prx`, `prospero-lld`, and `ps5-vk-headers`. The report also records the expected host cross-build executables missing from the Windows `PATH`.
+
+The WSL check returned `Wsl/E_ACCESSDENIED`. Thus:
+
+- **FACT as reported by Gemini:** those dependency paths and tools were not present in the inspected Windows checkout/PATH.
+- **UNVERIFIED:** whether the dependencies already exist inside the user's WSL distribution or another Linux build machine.
+- **NOT READY:** a cross-build cannot be started from the inspected Windows sandbox state.
+- **Not established:** that no usable Linux build environment exists anywhere.
+
+The five environment variables listed as unset by T10 are observations, not five independent blockers. The WP0 script derives default paths for `PS5_VULKAN_ROOT` and `PS5_PAYLOAD_SDK_FORK`, and exports `PS5_PAYLOAD_SDK` after resolving its internal SDK path. The absence of `VULKAN_SDK` or `LLVM_DIR` alone was not shown by the inspected WP0 script/preflight to be a hard blocker. The underlying SDK, RADV, headers and executable paths are the decisive requirements.
+
+## 6. Review record and limits
+
+- T10 package: nine payload-file hashes independently recomputed; **9/9 match**.
+- GitHub branch comparison: independently checked; Stateful documentation branch is 40 commits ahead of the frozen WP0 parent and the compared paths are documentation-only.
+- WP0 build-script and helper requirements: source-cross-checked against the published T8.2 harness snapshot.
+- SDK fork: five SDK patches verified in the frozen parent, so its conditional build path is active.
+- T10 local filesystem and Windows environment results: Gemini-reported; ChatGPT did not inspect the user's local machine.
+- No CMake configure, compiler invocation, patch application, PS5 cross-build, install, launch, or console test was performed during Phase 3.4.
+- No source, Git checkout, branch, submodule, environment variable, or production file mutation was reported for Phase 3.4.
+
+## 7. Next gate — Phase 3.5A (read-only Linux toolchain discovery)
+
+Run a read-only inventory from an unrestricted WSL/Linux shell or the actual Linux build machine. First determine whether the existing environment already contains the required PS5_Vulkan, PS5_PayloadSDK fork, nested payload SDK, patched RADV archive, Vulkan/SPIR-V headers, compiler/linker tools, CMake/Ninja/glslc and all WP0 preflight utilities. Record exact paths, versions, commits, git status and required file hashes.
+
+Do not download or install dependencies, configure CMake, invoke the patch helper, compile, package, install or launch WP0 during Phase 3.5A. If dependencies are missing, report the minimal gap and propose a bounded acquisition plan for separate approval.
+
+A PS5 cross-build requires a separate explicit owner approval after Linux toolchain readiness is established. Packaging, installation, launch, the full matrix/40-cycle run and production Stateful integration remain separate gates.
+
+**Architecture scope remains unchanged:** WP0 tests only RAM-resident sequence cloning — preserve `seq0`, clone to `seq1`, append temporary M4 and generate on `seq1`, remove `seq1`, and prove `seq0` is unchanged. No SSD/disk-backed sequence snapshots are introduced.
