@@ -1,6 +1,6 @@
 # PS5LM Stateful — Current Status
 
-**Last updated:** 2026-12-29  
+**Last updated:** 2026-12-30  
 **Current phase:** WP0 — isolated RAM-resident sequence-clone feasibility harness  
 **Current gate:** WP0 T8.2 host regression (26/26), post-fix preflight, isolated cross-build, and corrected post-build integrity audit have passed. For build ID `wp0-phase35b-20261229-01`, the owner-run audit reported zero audit errors: all three manifests and their referenced files, five build artifacts, all five staged title files, supplementary visual assets, EBOOT identity and `PPSA99576` title identity were verified. Actual build-log error matches were zero; 80 unique compiler-warning lines remain documented as warning debt, with no source correction or rebuild. Root porcelain-v2 status remained equal to the pre-build baseline; the frozen WP0 root and pinned llama.cpp identities remain unchanged. See [WP0 Phase 3.5C — cross-build pass](audits/WP0_PHASE3_5C_CROSS_BUILD_PASS.md) and [WP0 Phase 3.5D — post-build integrity audit pass](audits/WP0_PHASE3_5D_POST_BUILD_AUDIT_PASS.md). A later terminal-launched WP0 attempt for `PPSA99576` did not produce its requested custom logs; actual argument receipt, parser outcome, log-open outcome, model load and transaction completion remain unverified. **Current next gate: read-only WP0 bootstrap/argv diagnosis only.** No further launch, rebuild, patch or reinstall until the failure point and any diagnostic change are separately reviewed and approved. Keep production checkout/title `PPSA99575` untouched.
 
