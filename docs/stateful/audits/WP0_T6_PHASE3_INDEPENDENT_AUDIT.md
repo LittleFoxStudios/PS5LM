@@ -163,11 +163,11 @@ No builds or tests were executed by this reviewer. No PS5 cross-build, manifest 
 
 **Phase 2 source improvements: substantially confirmed.** The title identity transform, callback gate structure, strict unknown-option handling, build-tool preflight, pinned asset checks, build lock and unchanged matrix are present in source.
 
-**WP0 build readiness: BLOCKED.** The three P1 failure-classification/cleanup defects above should be corrected before build validation. The native C++ fixture also needs a self-contained, assertion-safe host test path, and Bash/POSIX-lock validation remains outstanding.
+**WP0 build readiness: BLOCKED.** The three direct P1 failure-classification/cleanup defects above and the environment-dependent P1 shell/awk preflight compatibility finding should be resolved or tested against the actual WSL environment before build validation. The native C++ fixture also needs a self-contained, assertion-safe host test path, and Bash/POSIX-lock validation remains outstanding.
 
 ### Recommended next gate
 
-1. Make targeted corrections for P1-1 through P1-3.
+1. Make targeted corrections for P1-1 through P1-3, and test/fix P1-4 against the actual Ubuntu/WSL shell and awk implementations.
 2. Make the C++ safety fixture self-contained and robust against `NDEBUG` and scheduling races; fix the Python test pipe warnings.
 3. Confirm the WP0 content ID and package metadata against the actual SDK/title registration conventions without inventing values.
 4. Restore the exact approved `pic1.dds` in the isolated WP0 checkout.
