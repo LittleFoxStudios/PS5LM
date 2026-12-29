@@ -108,7 +108,7 @@ The manifest's `staged_files` record contains the complete title inventory. The 
 | `eboot.bin` | 66,482,303 | `170E20D92285FA4A5C2644CD0163C8F545BD470A84DCC10943B51CEE9863C62B` |
 | `sce_module/libc.prx` | 1,284,674 | `E6FF45D16ADF687855CC3B33B0C8A4132B6504360B221E0A34C7E99FB3BA0036` |
 | `sce_sys/icon0.png` | 13,433 | `5C9D1D8BD19B8C1AAF7223133DEDD7395BED229710A06D0220E1C5B892535850` |
-| `sce_sys/param.json` | 908 | `20AEC9DDBBF640872A5B70098430D9CA03A9B602F55B4308AEB C46FE3CEE502C` |
+| `sce_sys/param.json` | 908 | `20AEC9DDBBF640872A5B70098430D9CA03A9B602F55B4308AEBC46FE3CEE502C` |
 | `sce_sys/pic1.dds` | 8,294,548 | `3C3AD6E69C1689A61AEFF3833DEDD7395BED229710A06D0220E1C5B892535850` |
 
 The two supplementary visual-asset records (`icon0.png` and `pic1.dds`) both had `verified=true`, and their source/staged hashes matched. Their recorded format checks also passed. The parsed `sce_sys/param.json` contained `titleId=PPSA99576`.
