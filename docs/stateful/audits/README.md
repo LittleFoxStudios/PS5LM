@@ -29,7 +29,7 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 
 ## Next review
 
-Phase 3.4 is complete. T10's nine payload-file SHA-256 entries independently match its manifest, and GitHub confirms that the current `stateful/v0.13.0-restart` branch is 40 commits ahead of the frozen WP0 parent with the compared changes confined to `docs/stateful/`. The Phase 3.4 checkpoint records the Windows-sandbox NOT READY verdict, the reported Phase 3.3B submodule initialization, the T9 disposable patch replay, and the exact WP0 build prerequisites.
+Phase 3.4 is complete. T10's nine payload-file SHA-256 entries independently match its manifest, and GitHub confirms that the pre-checkpoint branch tip was 40 commits ahead of the frozen WP0 parent. After the three documentation-only checkpoint commits, the current branch head is `42cbe3aa0d2436560edccf33939b9544496b97a4`, 43 commits ahead, 0 behind, with all 26 compared paths confined to `docs/stateful/`. The Phase 3.4 checkpoint records the Windows-sandbox NOT READY verdict, the reported Phase 3.3B submodule initialization, the T9 disposable patch replay, and the exact WP0 build prerequisites.
 
 **Next gate — Phase 3.5A, read-only Linux toolchain discovery:** inspect the existing WSL/Linux or dedicated build-machine environment outside the restricted Windows sandbox. Verify exact paths, versions, Git identities, submodule states, required PS5 SDK/RADV artifacts, Vulkan/SPIR-V headers, and every WP0 host preflight tool. The SDK fork is required on this baseline because five `patches/sdk/*.patch` files are present. Include `sh`, `env`, `tee`, `sed`, `cp`, and `chmod` in addition to the tools already listed in T10.
 
