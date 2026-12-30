@@ -8,21 +8,21 @@
 **Pinned llama.cpp (owner-reported):** `d2bceda3de6d61429b885f4f012bc983c6dcfd50`  
 **Target title:** `PPSA99576` only  
 **Run ID:** `phase35t-retry-20261230T064800Z`  
-**Evidence classification:** Runtime data and measurements supplied by the owner from Gemini's run summary. The raw console log bundle has not yet been copied into ChatGPT-accessible REVIEW_10 and independently parsed here.
+**Evidence classification:** The Phase 3.5T event stream was independently read back from the REVIEW_10 `RAW_LOGS` capture and parsed for run ID `phase35t-retry-20261230T064800Z`. The single-transaction event chronology, effective configuration, transaction digest and summary are independently audited below. Local source/EBOOT provenance and the fact that the same installed binary was reused remain owner-reported; this audit does not claim direct access to the WSL worktree or PS5.
 
 ## 1. Executive disposition
 
-**OWNER-REPORTED SCOPED PASS — one complete 65,536-context / 8,192-output / 1,024-token-M4 transaction.**
+**INDEPENDENTLY AUDITED SCOPED PASS — one complete 65,536-context / 8,192-output / 1,024-token-M4 transaction.**
 
 The owner reports that the same signed Phase 3.5Q executable was reused without source change, binary change, rebuild, re-sign, repackage or reinstall. The dashboard-launched process completed model verification, backend initialization, Qwen4 model load, 65,536-token context initialization, seq0 prefill, seq0-to-seq1 clone, M4 prefill, first decode, exactly 8,192 generated tokens, seq1 cleanup, seq0 integrity comparison and clean application exit with `exit_code=0`.
 
-The harness reported:
-- `overall_verdict=SCOPED_PASS_MATRIX_INCOMPLETE`;
-- `ok=true`;
-- all reported allocation-failure and device-loss flags false;
+The independently parsed JSONL transaction and summary records confirm:
+- `overall_verdict=SCOPED_PASS_MATRIX_INCOMPLETE`, `exit_code=0`, `tx.ok=true`;
+- zero allocation-failure, device-loss and graph-error flags across 878 captured `llama_log` events;
 - seq1 empty and cleanup verified;
-- seq0 tensor, fingerprint and Kpool equality true before/after;
-- Direct Memory minimum 4,406,116,352 bytes (approximately 4.10 GiB), above the 0.75 GiB reserve.
+- seq0 tensor, fingerprint and Kpool equality all true;
+- 162 transaction Direct Memory samples, zero invalid samples, minimum 4,406,116,352 bytes (approximately 4.10 GiB), above the 0.75 GiB reserve;
+- exactly 8,192 generated tokens from 8,192 requested tokens.
 
 This is a **single configuration smoke-test pass**, not full WP0 acceptance.
 
@@ -46,7 +46,7 @@ These local identities/status flags remain owner-reported pending inspection of 
 
 Run ID: `phase35t-retry-20261230T064800Z`.
 
-| Stage | elapsed_us | Reported result |
+| Stage | elapsed_us | Observed result (raw JSONL) |
 |---|---:|---|
 | Model SHA-256 complete / `before_backend_init` | 360,665,832 | 360.666 s |
 | `before_model_load` | 360,668,645 | Backend initialization follows model identity check |
@@ -99,12 +99,12 @@ Owner-reported transaction result:
 - `kp1_post_stale=0`;
 - `context_unusable=false`.
 
-Thus the supplied run summary reports the critical WP0 invariant: seq0 remained bit-identical under the harness's tensor/fingerprint/Kpool checks after divergent work on seq1 and complete seq1 cleanup. The raw JSONL and transaction record are still required to independently verify the claim and ensure there are no contradictory intermediate events.
+The raw transaction record confirms the critical WP0 invariant: seq0 remained bit-identical under the harness's tensor/fingerprint/Kpool checks after divergent work on seq1 and complete seq1 cleanup. The 1,048-record capture contains the transaction and final summary, with no fatal event for this run and no contradictory sequence-integrity or cleanup event in the parsed stream.
 
 ## 6. Memory and allocation observations
 
-Owner-reported:
-- Direct Memory samples: 162.
+Raw JSONL transaction digest and memory events:
+- Direct Memory transaction samples: 162 (the capture contains 167 total `memory` event records, including non-transaction startup/phase snapshots).
 - Invalid Direct Memory samples: 0.
 - Minimum and end Direct Memory: 4,406,116,352 bytes (approximately 4.10 GiB).
 - Heap peak: 220,200,960 bytes (210.0 MiB).
@@ -116,7 +116,7 @@ Owner-reported:
 - Allocation failures: 0.
 - Device losses: 0.
 
-The reported Direct Memory minimum exceeds the approved 0.75 GiB largest-contiguous-block reserve. This remains subject to confirming the field's exact semantics from the raw event schema and source instrumentation.
+The raw transaction digest reports `dm_ok=true`; all 162 transaction Direct Memory samples were valid. The minimum largest-free-block value was 4,406,116,352 bytes (4.1035 GiB), and the ending value was identical. The memory snapshots are point-in-time observations, not proof of an intra-call transient peak; the JSONL summary explicitly records `mem_snapshot_semantics=point_in_time_not_intra_call_peak`.
 
 **Explicitly UNVERIFIED:** total GPU allocation stability. The harness reports a RADV-internal/out-of-scheduler allocation observability caveat. Graph allocation deltas of zero must not be substituted for total GPU allocation proof. APR hardware activity is also not established by this one smoke run.
 
@@ -142,21 +142,17 @@ Still open:
 2. The approved 20-cycle repeated-lifecycle run at each context tier (40 total cycles as represented by current STATUS.md).
 3. Total GPU allocation stability across the workload.
 4. APR hardware activity verification.
-5. Independent read-back of the complete Phase 3.5T JSONL/raw-log evidence and model manifest.
+5. Obtain the separate per-run text `.log` and model manifest if available; the JSONL event stream itself has now been independently audited.
 
 The earlier execution brief and current STATUS.md differ in how they summarize the repeated-lifecycle scope; the governing current status record specifies 20 cycles per context tier (40 total). Preserve that target unless the owner explicitly revises it.
 
 ## 9. Evidence availability and next gate
 
-The owner supplied the detailed run summary in chat. The following console files still need to be copied into `D:\\CODEX\\SCRATCH\\REVIEW_10\\ps5_after\\` (or otherwise attached in a ChatGPT-readable form):
-- `/data/PS5LM/wp0-phase35t-retry-20261230T064800Z.jsonl`
-- `/data/PS5LM/wp0-phase35t-retry-20261230T064800Z.log`
-- `/data/PS5LM/app.log`
-- `/data/PS5LM/llama.log`
+The owner placed a shell-captured console transcript in `LittleFoxStudios/GPT/SCRATCH/TEST_REVIEW/REVIEW_10/ps5_after/RAW_LOGS`. ChatGPT independently fetched that capture (Git blob SHA-1 `ad16a6c770f9d36e74546e5242061c365f984810`) and parsed the embedded Phase 3.5T JSONL stream for the exact run ID `phase35t-retry-20261230T064800Z`. The JSONL content is embedded in the capture rather than published as a separate standalone `.jsonl` file. One shell-prompt boundary prefixed the first JSON object with `ps`; removing only that two-character prefix recovered a valid first event with the expected run ID. The parsed run contains 1,048 records: 167 `memory`, 878 `llama_log`, one `effective_config`, one `tx`, and one `summary`; zero malformed JSON records remained after that boundary repair.
 
-After they are available, independently verify event order, requested/actual token counts, transaction summary, sequence-state hashes, cleanup markers, memory samples, failures, exit code, model identity and log hashes.
+The matching standalone `/data/PS5LM/wp0-phase35t-retry-20261230T064800Z.log` and model manifest were not present in the capture and remain supplementary evidence gaps. The absence of that separate text log does not invalidate the structured JSONL transaction audit. The capture also contains console text from other log snapshots; those are not treated as the missing per-run WP0 `.log`.
 
-Do not launch the full matrix until this event-level audit is complete. Do not change source or rebuild to address the long model-file identity hash: Phase 3.5S identified that synchronous full-GGUF hashing is intentionally performed before the first event and Phase 3.5T successfully passed it.
+**Event-level audit complete for this single transaction.** The separate `.log` and model manifest may be added for provenance completeness, but the next WP0 execution gate can be planned from the audited JSONL result. Do not change source or rebuild to address the long model-file identity hash: Phase 3.5S identified that synchronous full-GGUF hashing occurs before the first WP0 event and Phase 3.5T successfully passed it. The production-stage requirement remains to move that full hash out of ordinary production startup while preserving explicit/offline integrity verification.
 
 ## 10. Final flags (owner report)
 
@@ -205,3 +201,18 @@ Preserve model-integrity assurance through a separate design:
 5. Define behavior when the model or manifest is missing, stale or mismatched; do not silently weaken model identity validation.
 
 The current WP0 binary and its passing smoke-test behavior are not to be changed for this production-stage requirement. This is a recorded design requirement, not authorization to patch or rebuild now.
+
+
+## 12. Independent raw-event audit — REVIEW_10 RAW_LOGS (2026-12-30)
+
+The shell-captured `RAW_LOGS` artifact was independently fetched from `LittleFoxStudios/GPT/SCRATCH/TEST_REVIEW/REVIEW_10/ps5_after/RAW_LOGS` (Git blob SHA-1 `ad16a6c770f9d36e74546e5242061c365f984810`). Its embedded JSONL stream was parsed for run ID `phase35t-retry-20261230T064800Z`. The capture contains 1,048 valid records after a narrow shell-boundary repair: the first JSON object was prefixed with the two characters `ps`; stripping only that prefix produced a valid JSON object with the expected run ID. No other malformed JSON records were found.
+
+Event inventory: 167 `memory` records, 878 `llama_log` records, one `effective_config` record, one `tx` digest and one `summary` record. All 878 llama log events had `is_alloc_fail=false`, `is_dev_loss=false` and `is_graph_err=false`.
+
+The effective configuration record confirms `valid=true`, 65,536 context, `n_seq_max=2`, unified KV, Flash Attention, fused KV rows, Q8_0 K/V cache, batch 256, ubatch 64 and MoE streaming enabled. The transaction digest independently confirms 8,192/8,192 output tokens; clone 16.683 ms; M4 prefill 6.265878 s; first token 360.614 ms; combined clone + M4 + first token 6.6432 s; seq0 tensor/fingerprint/Kpool matches all true; seq1 empty and cleanup verified; context usable; 162 valid Direct Memory samples; minimum and ending largest-free-block values 4,406,116,352 bytes; graph allocation/free deltas zero; and total GPU allocation stability explicitly `UNVERIFIED`.
+
+The summary confirms `SCOPED_PASS_MATRIX_INCOMPLETE`, clean exit code 0, one completed transaction out of 56 required, no completed lifecycle cycles at either context tier, 16K stress false, and the required matrix incomplete. Its 18 missing-gate strings comprise 15 remaining configuration combinations plus the two lifecycle-cycle gates and 16K output-stress gate.
+
+The initial `before_backend_init` event occurs at 360.665832 s, independently confirming the approximately six-minute pre-backend startup delay observed during the earlier source trace. This supports the already recorded production requirement to avoid an unconditional full-GGUF hash on every ordinary production launch; it does not authorize modifying the passing WP0 binary.
+
+**Audit limitations retained:** total GPU allocation stability and APR hardware activity remain unverified. The capture does not contain the separate matching per-run text `.log` or model manifest. Owner-reported WSL source and executable provenance are not independently re-established by this JSONL review. No source/build/runtime artifact was changed during this audit.
