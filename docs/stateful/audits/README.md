@@ -47,10 +47,8 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 
 
 
-## Next review
+## Latest checkpoint
 
-Phase 3.5M independently reviewed both REVIEW_5 artifacts. The 962-byte diff matches the approved single guarded CPU expert override insertion. The 19,827-byte log contains named test output and reports all 48 original tests, four source-contract tests and the combined 52-test suite passed with exit 0. The REVIEW_5 upload commit contains only these two evidence files. See [WP0 Phase 3.5M — REVIEW_5 artifact audit](WP0_PHASE3_5M_REVIEW5_ARTIFACT_AUDIT.md).
+Phase 3.5N closes the Phase 3.5K patch/host-test audit with a documented provenance limitation. The REVIEW_5 diff and embedded Python test source were independently inspected; the owner supplied a 14-file post-patch inventory and exact diff/mtime explanation for the 208-byte `tests/test_wp0_review.py` difference. No pre-Phase-3.5K WSL file-level hash manifest exists, so that file is not cryptographically proven unchanged. The owner has explicitly approved the next PS5 SDK compile/link gate for isolated WP0 title `PPSA99576` only. Compile/link has not yet been run. Signing, packaging, environment edits, installation and console launch remain separate unauthorized gates. See [WP0 Phase 3.5N — artifact audit closure and compile/link approval](WP0_PHASE3_5N_ARTIFACT_AUDIT_CLOSURE_AND_PS5_COMPILE_LINK_APPROVAL.md).
 
-**Immediate gate:** provide the actual `ps5/wp0_harness/tests/test_wp0_moe_override.py` source and a file-level before/after inventory of the untracked `ps5/wp0_harness/` directory (paths, sizes and SHA-256s). The current upload does not contain either artifact. Identical `git status --short` output does not prove the untracked directory's nested contents are unchanged. Do not proceed to PS5-target compile/link until independent review and separate explicit approval.
-
-After that review, PS5-target compile/link, signing, packaging, exact one-shot environment, install and dashboard launch remain separate authorization gates. The 16 context/output/M4 combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. Keep `PPSA99575` untouched; no SSD/disk-backed sequence snapshots; WP1/production Stateful integration remains unauthorized.
+Earlier checkpoints Phase 3.5H–M remain below for the complete investigation and evidence trail.
