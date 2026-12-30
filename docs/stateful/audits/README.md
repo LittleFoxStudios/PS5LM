@@ -46,10 +46,11 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 
 
 
+
 ## Next review
 
-Phase 3.5L reports that the owner applied the approved minimal CPU expert-tensor override to the current REVIEW_3 source, added a Python source-contract test and passed all 52 host tests (48 existing + 4 new). Post-edit source and test hashes are recorded in [WP0 Phase 3.5L — MoE override patch and host tests pass](WP0_PHASE3_5L_MOE_OVERRIDE_PATCH_AND_HOST_TESTS_PASS.md). The pasted diff matches the intended minimal insertion.
+Phase 3.5M independently reviewed both REVIEW_5 artifacts. The 962-byte diff matches the approved single guarded CPU expert override insertion. The 19,827-byte log contains named test output and reports all 48 original tests, four source-contract tests and the combined 52-test suite passed with exit 0. The REVIEW_5 upload commit contains only these two evidence files. See [WP0 Phase 3.5M — REVIEW_5 artifact audit](WP0_PHASE3_5M_REVIEW5_ARTIFACT_AUDIT.md).
 
-**Immediate gate:** independently inspect the complete local test log, actual new test source, exact unified diff and file-level inventory of the untracked `ps5/wp0_harness/` directory. Identical `git status --short` output does not prove that only two nested files changed. Do not proceed to PS5-target compile/link until this review is complete and separate explicit approval is obtained. PS5 compile/link approval will not authorize signing, packaging, editing `/data/PS5LM/env.txt`, install or launch; these require separate gates.
+**Immediate gate:** provide the actual `ps5/wp0_harness/tests/test_wp0_moe_override.py` source and a file-level before/after inventory of the untracked `ps5/wp0_harness/` directory (paths, sizes and SHA-256s). The current upload does not contain either artifact. Identical `git status --short` output does not prove the untracked directory's nested contents are unchanged. Do not proceed to PS5-target compile/link until independent review and separate explicit approval.
 
-The 16 context/output/M4 combinations, 40 lifecycle cycles, total GPU allocation stability and APR activity remain unverified. Keep production title `PPSA99575` untouched; no SSD/disk-backed sequence snapshots; WP1/production integration remains unauthorized.
+After that review, PS5-target compile/link, signing, packaging, exact one-shot environment, install and dashboard launch remain separate authorization gates. The 16 context/output/M4 combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. Keep `PPSA99575` untouched; no SSD/disk-backed sequence snapshots; WP1/production Stateful integration remains unauthorized.
