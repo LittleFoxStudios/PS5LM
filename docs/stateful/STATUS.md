@@ -1,8 +1,8 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-30  
-**Current phase:** WP0 Phase 3.5I — source inventory, REVIEW_4 log reconciliation and override API check  
-**Current gate:** REVIEW_4's BF Pilot archive contains the WP0 structured event log and WP0 raw log; the raw log confirms the MoE routed-expert host-placement error, while the separate application-server `llama.log` reports its own model-loaded state. Gemini's read-only inventory reports that all 13 `D:\CODEX` `wp0_harness.cpp` candidates omit the CPU expert override. The previously documented corrected local source has not yet been recovered; its provenance is now UNVERIFIED pending the WSL2 `/home/josh` source scan. ChatGPT independently checked the proposed override's type, field, CPU buffer API, regex and helper against pinned llama.cpp commit `d2bceda3de6d61429b885f4f012bc983c6dcfd50`; this confirms API/source shape, not build or runtime behavior. No source mutation or rebuild is authorized. The owner says the earlier API-key concern is no longer an issue and it is not an active WP0 blocker.
+**Current phase:** WP0 Phase 3.5J — recovered CPU expert override source and REVIEW_4 log rotation  
+**Current gate:** The WSL scan recovered a pre-remediation backup source at `/home/josh/backups/wp0_pre_remediation_20261229T063953Z/wp0_harness/wp0_harness.cpp`, SHA-256 `8686f30c15142cd7449529c1496dc121d40b267b72f5f5afb5a7f3596585f696`; it contains the CPU expert override at lines 1044–1057. The current REVIEW_3 source remains SHA-256 `8F7DEAB01011DC04CAA5783B1762643820087D15C226C9EEF940D78FFC056CC7` and omits the override; the digest pasted for the WSL current path needs rechecking because it is not a complete SHA-256. The recovered backup's provenance as a pre-remediation copy of the live WSL tree is supported by the earlier 16/16 manifest and source-parity audit. Its exact build/runtime provenance and full diff against REVIEW_3 remain unverified. Do not replace the current harness with the older backup; inspect and carry forward only the minimal override after independent review and explicit approval. REVIEW_4 default log opens use `fopen(..., "w")`, truncating earlier contents; its archive contains one WP0 event/raw pair, not two separately named WP0 runs. No source mutation or rebuild is authorized.
 
 **Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9's manual 63/63 replay is now supplemented by a verified run of the actual patch helper in a separate disposable checkout. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md) for the current WSL discovery and blockers, and [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md) for the Windows/T10 baseline. Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
 
@@ -95,29 +95,24 @@ or drop --moe-stream for a model without routed experts
 
 WP0 used the low-level llama model API directly. It set `mparams.n_gpu_layers` and `mparams.moe_stream`, but left `mparams.tensor_buft_overrides` null. Unlike the normal CLI argument-processing path, this low-level path did not automatically add the CPU expert override.
 
-### 4.3 Historical correction report — source provenance now unconfirmed
+### 4.3 Recovered pre-remediation source — provenance partly verified (Phase 3.5J)
 
-A prior WP0 checkpoint recorded that the local harness source supplied a static, null-terminated `llama_model_tensor_buft_override` list when MoE streaming was enabled, using the pinned expert-tensor regex and `ggml_backend_cpu_buffer_type()`.
+The owner-run WSL scan found the earlier CPU expert override in this preserved source:
 
-The documented source pattern was:
+`/home/josh/backups/wp0_pre_remediation_20261229T063953Z/wp0_harness/wp0_harness.cpp`
 
-```cpp
-static const llama_model_tensor_buft_override cpu_moe_overrides[] = {
-    {
-        "\\.ffn_(up|down|gate|gate_up)_(ch|)exps",
-        ggml_backend_cpu_buffer_type()
-    },
-    { nullptr, nullptr },
-};
+SHA-256: `8686f30c15142cd7449529c1496dc121d40b267b72f5f5afb5a7f3596585f696`.
 
-if (cfg.moe_stream) {
-    mparams.tensor_buft_overrides = cpu_moe_overrides;
-}
-```
+The scan found:
+- line 1044: `static const llama_model_tensor_buft_override cpu_moe_overrides[]`;
+- line 1046: the expected expert-tensor regex `\\.ffn_(up|down|gate|gate_up)_(ch|)exps`;
+- line 1057: `mparams.tensor_buft_overrides = cpu_moe_overrides`.
 
-This keeps routed expert tensors in host memory as the source for MoE streaming. It does not move the entire model to CPU and does not disable GPU layer offload.
+The backup's provenance as a preserved copy of the pre-remediation live WSL source tree is supported by the earlier Phase 3.5A backup checkpoint: the 16-file recovery manifest passed 16/16; it contained the complete seven-file stale harness snapshot; and the owner-run source-parity check against the live WSL checkout passed. The recovery backup was captured before the live T8.2 harness overlay. This supports that the recovered candidate came from the earlier live WSL source tree.
 
-**Provenance correction (Phase 3.5I):** Gemini's read-only inventory reports that none of the 13 `wp0_harness.cpp` candidates under `D:\CODEX` contains this override. Both local STATUS.md copies were reported to be older bootstrap documents. The actual corrected source, path, hash and build provenance described by this historical note are therefore not currently recoverable from the Windows inventory. The read-only WSL `/home/josh` scan is still pending. Until a candidate is found and checked, treat the old applied-source claim as historically documented but source-provenance **UNVERIFIED**. If no candidate exists in WSL either, use the pattern above as a new reconstructed patch proposal rather than claiming to have recovered an old source file. See [WP0 Phase 3.5I](audits/WP0_PHASE3_5I_SOURCE_INVENTORY_AND_LOG_RECONCILIATION.md).
+**Still unverified:** whether this exact source hash produced the executable/build associated with the earlier successful single 64K transaction. A complete candidate-versus-REVIEW_3 diff and exact build-manifest/source-hash link have not yet been supplied.
+
+Do not replace the current REVIEW_3 harness wholesale with this older backup. Use it only to identify and compare the narrowly scoped CPU expert override. The exact read-only comparison is recorded in [WP0 Phase 3.5J](audits/WP0_PHASE3_5J_RECOVERED_OVERRIDE_SOURCE_AND_LOG_ROTATION.md). No source mutation is authorized until that comparison is reviewed and separately approved.
 
 ### 4.4 Ubatch finding: keep 64
 
@@ -1251,3 +1246,14 @@ ChatGPT independently re-fetched and parsed the REVIEW_4 BF Pilot archive from G
 The proposed override was source-checked against pinned llama.cpp commit `d2bceda3de6d61429b885f4f012bc983c6dcfd50`: `include/llama.h` lines 326–337 define the override struct and model-parameter pointer; `ggml/include/ggml-backend.h` lines 474–477 declare `ggml_backend_cpu_buffer_type()`; `common/common.h` lines 1292 and 1302–1304 define the exact regex and return the same CPU-buffer override. This establishes API compatibility by source inspection only, not a compile/runtime pass.
 
 **Next gate:** run the read-only WSL2 `find /home/josh -name 'wp0_harness.cpp'` scan. If it finds a corrected source, verify provenance; if not, close the recovery search and prepare the API-checked minimal patch as a new proposal. No patch, copy, build, link, sign, package, environment edit, install or relaunch is authorized. Keep REVIEW_3 one-shot logic and all sequence/Kpool/scheduler/generation/cleanup/telemetry behavior unchanged. The full 16 combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified.
+
+
+## 27. WP0 Phase 3.5J — recovered CPU override source and log-rotation reconciliation (2026-12-30)
+
+The owner-run WSL scan found the missing CPU expert override in `/home/josh/backups/wp0_pre_remediation_20261229T063953Z/wp0_harness/wp0_harness.cpp`, SHA-256 `8686f30c15142cd7449529c1496dc121d40b267b72f5f5afb5a7f3596585f696`. Reported matching lines: declaration at 1044, regex at 1046, and assignment at 1057. The current WSL path `/home/josh/src/PS5LM-wp0/ps5/wp0_harness/wp0_harness.cpp` has no override; the pasted digest for that file is malformed/truncated, so rerun `sha256sum` before treating the current WSL file's hash as independently confirmed. The previously verified REVIEW_3 source hash is `8F7DEAB01011DC04CAA5783B1762643820087D15C226C9EEF940D78FFC056CC7`.
+
+The recovery backup's provenance as a preserved copy of the pre-remediation WSL source tree is supported by the earlier Phase 3.5A backup audit: 16/16 manifest entries verified, complete seven-file stale harness snapshot included, and source parity with the live WSL checkout reported PASS. The backup predates the live T8.2 harness overlay. Exact linkage from this source hash to a prior compiled executable or successful runtime remains **UNVERIFIED**.
+
+ChatGPT also inspected the REVIEW_3 logger at lines 1614–1615. In the non-exclusive/default branch it opens both default WP0 log paths with `std::fopen(..., "w")`, which truncates prior contents on successful open. REVIEW_4's `env.txt` only contains `PS5LM_SCREEN=off`, and its app arguments contain no WP0 one-shot switch or custom WP0 paths. Therefore there is no evidence that an older WP0 log was appended alongside the REVIEW_4 run in the same files. REVIEW_4 contains one WP0 structured/raw log pair and a separate app-server `llama.log`.
+
+**Next gate:** perform the read-only candidate-versus-REVIEW_3 comparison in [WP0_PHASE3_5J_RECOVERED_OVERRIDE_SOURCE_AND_LOG_ROTATION.md](audits/WP0_PHASE3_5J_RECOVERED_OVERRIDE_SOURCE_AND_LOG_ROTATION.md), including exact current-file hash, file sizes, the full override/model-parameter blocks and diff context. Do not copy, replace or patch either source yet. After review, request separate explicit approval for a minimal patch to the current REVIEW_3 source. All one-shot logic and sequence/Kpool/scheduler/generation/cleanup/telemetry behavior must remain unchanged. The 16 configuration combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified.
