@@ -45,10 +45,11 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 
 
 
+
 ## Next review
 
-Phase 3.5K reviewed the owner's read-only diff between the recovered 69,188-byte pre-remediation source and the 106,596-byte current REVIEW_3 source. The backup contains the CPU expert override; REVIEW_3 omits it but adds important FailureSnapshot/device-loss/fatal-cleanup and one-shot behavior. Do not replace REVIEW_3 wholesale. The minimal insertion is technically ready for owner approval. See [WP0 Phase 3.5K — minimal override patch review](WP0_PHASE3_5K_MINIMAL_OVERRIDE_PATCH_REVIEW.md).
+Phase 3.5L reports that the owner applied the approved minimal CPU expert-tensor override to the current REVIEW_3 source, added a Python source-contract test and passed all 52 host tests (48 existing + 4 new). Post-edit source and test hashes are recorded in [WP0 Phase 3.5L — MoE override patch and host tests pass](WP0_PHASE3_5L_MOE_OVERRIDE_PATCH_AND_HOST_TESTS_PASS.md). The pasted diff matches the intended minimal insertion.
 
-**Immediate gate:** obtain explicit owner approval for only (1) adding the override block to the isolated current REVIEW_3 WP0 source, (2) adding a Python source-contract regression test, and (3) rerunning the existing 48 host tests. Before editing, recapture the current WSL source SHA-256 because the pasted digest line is incomplete. No source/test mutation is authorized until approval. This scope does not authorize PS5 compile/link, signing, packaging, editing the application environment, install or launch. Those are separate gates.
+**Immediate gate:** independently inspect the complete local test log, actual new test source, exact unified diff and file-level inventory of the untracked `ps5/wp0_harness/` directory. Identical `git status --short` output does not prove that only two nested files changed. Do not proceed to PS5-target compile/link until this review is complete and separate explicit approval is obtained. PS5 compile/link approval will not authorize signing, packaging, editing `/data/PS5LM/env.txt`, install or launch; these require separate gates.
 
-After approved host validation, independently review the diff/test evidence and request separate approval for PS5-target compile/link. Then separately gate signed package, exact one-shot environment, install and one controlled `PPSA99576` dashboard smoke test. Only after the smoke test passes may WP0 move to the 16 combinations and 40 lifecycle cycles. Total GPU allocation stability and APR activity remain unverified. Keep production title `PPSA99575` untouched; no SSD/disk-backed sequence snapshots; WP1/production integration remains unauthorized.
+The 16 context/output/M4 combinations, 40 lifecycle cycles, total GPU allocation stability and APR activity remain unverified. Keep production title `PPSA99575` untouched; no SSD/disk-backed sequence snapshots; WP1/production integration remains unauthorized.
