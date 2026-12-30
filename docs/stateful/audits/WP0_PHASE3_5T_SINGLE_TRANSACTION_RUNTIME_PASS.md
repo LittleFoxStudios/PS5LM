@@ -40,7 +40,7 @@ Owner-reported identities:
 The run report states:
 `SAME_BINARY_REUSED=YES`, `SOURCE_CHANGED=NO`, `BINARY_CHANGED=NO`, `REINSTALLED=NO`.
 
-These local identities/status flags remain owner-reported pending inspection of the complete REVIEW_10 packet.
+The REVIEW_10 event capture does not independently establish local worktree or binary provenance; those status flags remain owner-reported. The runtime event sequence, effective configuration, transaction digest and summary are independently audited in §12.
 
 ## 3. Runtime chronology
 
@@ -70,7 +70,7 @@ The measured clone + M4-prefill + first-token latency is 6.6432 seconds, meeting
 
 ## 4. Effective configuration
 
-Owner-reported `effective_config`:
+The raw JSONL `effective_config` record confirms:
 - `valid=true`;
 - `eff_n_ctx=65536`;
 - `n_seq_max=2`;
@@ -87,7 +87,7 @@ The runtime reported the expected environment configuration and fused-KV-row sta
 
 ## 5. Sequence integrity and cleanup
 
-Owner-reported transaction result:
+The raw JSONL `tx` record confirms:
 - `dst_clone_equiv_ok=true`;
 - `seq0_tensor_match=true`;
 - `seq0_fp_match=true`;
@@ -182,7 +182,7 @@ TOTAL_GPU_ALLOC_STABILITY=UNVERIFIED
 APR_HARDWARE_ACTIVITY=UNVERIFIED
 ```
 
-**Disposition:** Phase 3.5T is an owner-reported single-transaction runtime PASS for the stated 64K / 8K / M4-1K tuple. It does not pass or close the full WP0 matrix, repeated-lifecycle, total-GPU-allocation or APR criteria.
+**Disposition:** Phase 3.5T is an independently audited single-transaction runtime PASS for the stated 64K / 8K / M4-1K tuple. It does not pass or close the full WP0 matrix, repeated-lifecycle, total-GPU-allocation or APR criteria.
 
 
 ## 11. Production-stage model verification requirement

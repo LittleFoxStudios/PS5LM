@@ -1438,7 +1438,7 @@ See [WP0 Phase 3.5Q — signing/fSELF conversion and staging authorization](audi
 
 The owner reports a complete dashboard-launched WP0 single-transaction pass on the same audited Phase 3.5Q signed EBOOT, without source modification, rebuild, re-sign, reinstall or binary replacement. Run ID: `phase35t-retry-20261230T064800Z`.
 
-The owner-supplied event summary reports:
+The independently audited JSONL event stream confirms the following runtime measurements and outcomes:
 - total wall time 873.529 s; clean process exit `exit_code=0`;
 - synchronous model-file SHA-256 completed and `before_backend_init` emitted at 360.666 s;
 - Qwen4 model load completed in 19.922 s with the CPU expert override;
@@ -1459,7 +1459,7 @@ The supplied summary explicitly leaves `total_gpu_alloc_stability=UNVERIFIED`; A
 
 The temporary WP0 environment remains active by owner choice (`ENV_RESTORED=NO`). The owner confirms production application `PPSA99575` is not installed on the console, so there is no active production-app coexistence concern for this test. The filesystem path `/data/PS5LM/env.txt` is shared, but the temporary WP0 settings are intentionally retained for WP0 work. Restore the original environment before reinstalling or returning to production-app use.
 
-Required next evidence: retrieve the run's `wp0-phase35t-retry-20261230T064800Z.jsonl`, matching raw `.log`, and the `app.log` / `llama.log` snapshots into REVIEW_10. Independently verify event order, hashes, token counts, transaction summary, sequence invariance, memory samples and clean exit before authorizing the full matrix.
+Remaining supplementary evidence: the separate per-run text `wp0-phase35t-retry-20261230T064800Z.log` and model manifest are not in the current capture. Their absence does not block the structured JSONL audit, but they should be added if available for record completeness. The full matrix remains gated by the outstanding configuration, lifecycle, total-GPU-allocation and APR acceptance criteria.
 
 
 ## 37. WP0 Phase 3.5T — independent raw-event audit checkpoint (2026-12-30)
