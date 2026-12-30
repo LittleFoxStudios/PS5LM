@@ -129,7 +129,7 @@ Owner-reported:
 - production title `PPSA99575` untouched;
 - production checkout `D:\\CODEX\\PS5LM` untouched.
 
-The temporary WP0 environment remains active by explicit owner choice. `/data/PS5LM/env.txt` is a shared console path, not inherently isolated by title ID; production title `PPSA99575` must remain closed while WP0-specific settings are active. Restore the original environment before resuming normal production-app use.
+The temporary WP0 environment remains active by explicit owner choice. The owner confirms production application `PPSA99575` is not installed on the console; accordingly, there is no currently installed production app that can conflict with this WP0 run. The path `/data/PS5LM/env.txt` is shared at the filesystem level, but this is not an active operational blocker for the present test setup. Restore the original environment before reinstalling or returning to production-app use.
 
 No source or binary mutation occurred in Phase 3.5T according to the supplied report.
 
@@ -187,3 +187,21 @@ APR_HARDWARE_ACTIVITY=UNVERIFIED
 ```
 
 **Disposition:** Phase 3.5T is an owner-reported single-transaction runtime PASS for the stated 64K / 8K / M4-1K tuple. It does not pass or close the full WP0 matrix, repeated-lifecycle, total-GPU-allocation or APR criteria.
+
+
+## 11. Production-stage model verification requirement
+
+Phase 3.5S's owner-supplied source trace identifies an unconditional synchronous call to `file_sha256(cfg.model_path, actual_bytes, actual_sha)` at `wp0_harness.cpp:1640`, before the first `before_backend_init` event. The helper reads the entire approximately 22.8 GB GGUF through a 4 MiB buffer. Phase 3.5T measured this step at approximately 360.666 seconds.
+
+This is not merely a diagnostic print: it performs a full-content SHA-256 computation as part of the harness's model-identity verification path. The precise comparison operands and mismatch/failure branch should be verified against the source before implementation, but the full-file fingerprint is the integrity evidence that this startup check produces.
+
+**Production requirement:** do not retain this unconditional full-file hash in the normal production application startup path. A repeated six-minute synchronous read on every launch is unacceptable for ordinary startup.
+
+Preserve model-integrity assurance through a separate design:
+1. Verify the complete model hash and size during model provisioning/install or an explicit model-verification operation, rather than every ordinary launch.
+2. Store a trusted manifest containing at minimum model identity, exact byte size and SHA-256; bind it to the installed model/configuration and update it whenever the model is replaced.
+3. Use inexpensive startup checks (path, file presence, size and manifest/config identity) during normal launch.
+4. Retain an explicit deep-verification mode for diagnostics, repair, model replacement and owner-requested integrity checks.
+5. Define behavior when the model or manifest is missing, stale or mismatched; do not silently weaken model identity validation.
+
+The current WP0 binary and its passing smoke-test behavior are not to be changed for this production-stage requirement. This is a recorded design requirement, not authorization to patch or rebuild now.
