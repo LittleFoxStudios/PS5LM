@@ -1,8 +1,8 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-30  
-**Current phase:** WP0 Phase 3.5O — REVIEW_6 compile/link evidence partially audited; source and object hashes independently match; final unsigned ELF payload audit pending  
-**Current gate:** REVIEW_6 compile/link evidence has been partially independently audited. SHA-256 for the uploaded `wp0_harness.cpp`, `test_wp0_moe_override.py` and 212,328-byte `wp0_harness.o` independently matches the build report; the object is ELF64 little-endian x86-64 ET_REL and contains the expected CPU-buffer/model-load undefined references, static override symbol and expert regex string. The `llvm-pie.elf` Git LFS pointer declares 144,975,448 bytes (138.26 MiB) and an OID matching the reported build SHA-256. The actual LFS payload was not fetched for direct byte-hash/ELF dynamic-section inspection, and the raw build log omits the exact linker command line. Current status: **PARTIAL PASS — FINAL UNSIGNED ELF AUDIT PENDING**. No signing, packaging, environment edits, installation, console launch or production title `PPSA99575` changes are authorized. See [WP0 Phase 3.5O](audits/WP0_PHASE3_5O_REVIEW6_COMPILE_LINK_EVIDENCE_AUDIT.md).
+**Current phase:** WP0 Phase 3.5P — owner reports read-only unsigned ELF audit PASS; independent raw-report read-back pending  
+**Current gate:** Gemini owner-reports a completed read-only unsigned ELF inspection for build `phase35n-compilelink-20261230T033520Z` in `wsl_phase35n_elf_readobj.txt` (9,373,044 bytes; 423,044 lines). The supplied summary reports matching ELF size/SHA-256, `ET_DYN` PIE header, no `PT_INTERP`, eight PS5 `.prx/.sprx` dependencies, expected WP0 symbols and the full expanded linker command on line 16. The actual report is not in the linked REVIEW_6 directory and was not retrievable during this review, so this is **OWNER-REPORTED READ-ONLY ELF AUDIT PASS — INDEPENDENT REPORT READ-BACK PENDING**. No install or launch of the unsigned ELF. Signing/fSELF conversion and staging for isolated `PPSA99576` is the next proposed separate approval gate; optional mode-`0755` ZIP packaging must be explicitly scoped. Installation and console launch remain separate unauthorized gates. See [WP0 Phase 3.5P](audits/WP0_PHASE3_5P_READ_ONLY_UNSIGNED_ELF_AUDIT.md).
 
 **Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9's manual 63/63 replay is now supplemented by a verified run of the actual patch helper in a separate disposable checkout. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md) for the current WSL discovery and blockers, and [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md) for the Windows/T10 baseline. Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
 
@@ -1393,3 +1393,27 @@ Separate LFS pointer commit: `2c31ac7d1b8c348da8bc82c2eba1ab2037325bdc`.
 **Current disposition: PARTIAL PASS — source and object artifact identities independently verified; LFS pointer metadata matches; final unsigned ELF payload audit and exact linker-command provenance remain open.** Signing, packaging, environment changes, installation, console launch and production title `PPSA99575` remain unauthorized. The 16 configuration combinations, 40 lifecycle cycles, corrected model load, sequence cloning/M4/generation/cleanup, total GPU allocation stability and APR hardware activity remain unverified.
 
 See [WP0 Phase 3.5O — REVIEW_6 compile/link evidence audit](audits/WP0_PHASE3_5O_REVIEW6_COMPILE_LINK_EVIDENCE_AUDIT.md).
+
+
+## 34. WP0 Phase 3.5P — read-only unsigned ELF audit (2026-12-30)
+
+The owner reports that `wsl_phase35n_elf_readobj.txt` (9,373,044 bytes; 423,044 lines; generated at 2026-12-30T04:39:42Z) completes the read-only inspection of `phase35n-compilelink-20261230T033520Z/artifacts/llvm-pie.elf`.
+
+Owner-reported output:
+- ELF size 144,975,448 bytes and SHA-256 `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88`, matching the prior build report and Git LFS pointer metadata.
+- ELF64 x86-64 PIE / `ET_DYN`, entry 0x120, five program headers, 34 section headers.
+- No `PT_INTERP` / `.interp`.
+- Eight reported PS5 `.prx/.sprx` dependencies and no Linux `.so` entries.
+- 45,028 symbol records, including the WP0 probe and llama/backend symbols.
+- Full expanded `prospero-lld` command on report line 16; no response file used.
+- `READ_ONLY=YES SIGNED=NO PACKAGED=NO ENV_EDITED=NO INSTALLED=NO PS5_LAUNCHED=NO`.
+
+This is technically coherent with the PS5-target PIE build. In particular, ELF type `ET_DYN` is normal for PIE and the absence of `PT_INTERP` means no conventional Linux dynamic-loader path is declared. Neither fact alone is a runtime guarantee.
+
+**Evidence limitation:** The raw 9,373,044-byte report was not present in the linked REVIEW_6 directory listing or retrievable in the current review context. The detailed readobj findings and exact linker-command location are therefore recorded as owner-reported, not independently read-back verified. The previously fetched LFS pointer's size and OID were already checked against the compile/link report; the payload itself was not byte-downloaded in this review.
+
+**Safety:** Do not install or launch this unsigned ELF on the PS5. The report claims the inspection was read-only and that it remains unsigned/unpackaged/uninstalled/unlaunched. Production `PPSA99575` and `D:\\CODEX\\PS5LM` remain untouched.
+
+**Current status:** OWNER-REPORTED READ-ONLY ELF AUDIT PASS — INDEPENDENT RAW-REPORT READ-BACK PENDING. The next proposed gate is separate explicit approval for signing/fSELF conversion and staging to isolated title `PPSA99576` only. State explicitly whether optional ShadowMountPlus mode-`0755` ZIP packaging is included. Installation and console launch each require separate approval. Full WP0 runtime acceptance remains unverified.
+
+See [WP0 Phase 3.5P — read-only unsigned ELF audit](audits/WP0_PHASE3_5P_READ_ONLY_UNSIGNED_ELF_AUDIT.md).
