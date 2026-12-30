@@ -37,12 +37,12 @@ That commit adds the LFS tracking rule and the LFS pointer. The pointer text is:
 
 ```text
 version https://git-lfs.github.com/spec/v1
-oid sha256:a1c33ba9c6fedc01209eb8dc069122449a798f094d9f8ec2ff6d912bcb2a9c88
+oid sha256:a1c33ba9c6fced01209eb8dc069122449a798f094d9f8ec2ff6d912bcb2a9c88
 size 144975448
 ```
 
 Canonical pointer OID (normalized from the exact fetched pointer):  
-`a1c33ba9c6fedc01209eb8dc069122449a798f094d9f8ec2ff6d912bcb2a9c88`.
+`a1c33ba9c6fced01209eb8dc069122449a798f094d9f8ec2ff6d912bcb2a9c88`.
 
 This equals the build log's uppercase SHA-256 after case normalization. The declared size is 144,975,448 bytes = approximately 138.26 MiB. GitHub's API reports 134 bytes for the Git blob because that is the pointer-file size; it is not the LFS payload size.
 
