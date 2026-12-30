@@ -12,7 +12,7 @@
 
 **Owner authorization:** The owner explicitly approved proceeding to the PS5 SDK compile/link gate for isolated WP0 title `PPSA99576` only.
 
-**Not authorized by this approval:** signing, packaging, modifying app environment/configuration, installation, console launch, or any change to production title `PPSA99575`. No PS5 compile/link has yet been performed as part of this documentation checkpoint.
+**Execution update (2026-12-30 03:35:20Z):** Gemini subsequently reported that the approved isolated PS5 SDK compile and fresh unsigned link completed with exit code 0 for `PPSA99576`. The changed `wp0_harness.cpp` was reportedly compiled fresh; six dependency archives and runtime objects were reused from the prior REVIEW_3 link-only build. The raw log and binaries remain owner-local and have not yet been independently inspected, so this is an **owner-reported PASS pending unsigned artifact audit**, not an independently verified build result. Details are recorded in Section 8 below.\n\n**Not authorized by this approval:** signing, packaging, modifying app environment/configuration, installation, console launch, or any change to production title `PPSA99575`.
 
 ## 2. What is proven or supported
 
@@ -78,7 +78,7 @@ Required evidence to return for independent review:
 
 ## 6. Still not proven / later gates
 
-- Successful PS5 SDK compile/link: authorized, not yet performed.
+- PS5 SDK compile/link: Gemini owner-reports fresh harness compilation and fresh unsigned ELF link with exit code 0; independent audit of the raw log and binaries is pending.
 - Signed/staged executable and package: separate future gates.
 - Environment one-shot activation, installation and dashboard launch: separate future gates.
 - Model load with the corrected override on PS5: not yet demonstrated.
@@ -98,3 +98,59 @@ Production title `PPSA99575` remains untouched. Konvo remains the canonical owne
 - REVIEW_5 upload commit: `cf7efb3364358233b17af5985d5323a922b4fb77`.
 
 **Changes in this checkpoint:** documentation only. No WP0 source, build, package, environment, console or production files were modified. No PS5 compile/link was run while preparing this report.
+
+
+## 8. Phase 3.5N execution update — PS5 SDK compile/link (2026-12-30)
+
+This section records the post-authorization execution result supplied by Gemini. It is **owner-reported evidence**, not yet independently verified against the raw log or binaries.
+
+Gemini reports build ID `phase35n-compilelink-20261230T033520Z` and final status PASS for isolated WP0 title `PPSA99576`.
+
+### Preflight
+
+- WP0 root: `/home/josh/src/PS5LM-wp0`; branch `wp0/sequence-clone-harness`; HEAD `03eaf691c1012f8d4d99e8107eeef0db5ae8151e`.
+- llama.cpp pin: `d2bceda3de6d61429b885f4f012bc983c6dcfd50`; Gemini reports 90 status lines preserved and no submodule status change.
+- Patched harness: 107,056 bytes; SHA-256 `BD780794018FE1E9633558483370B5F995B695717D3863B705E5EAB075827EC3`.
+- PS5 SDK revision `b83202be73e930050e00de0f1b4d9ec46c0391bf`; SDK fork HEAD `88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989`.
+- Toolchain: Ubuntu clang 18.1.3 (target `x86_64-sie-ps5`), Ubuntu LLD 19.1.1, CMake 3.28.3, Ninja 1.11.1.
+- RADV archive `libvulkan_radeon.ps5.a` reportedly contains `RADV_PS5_SUBMIT_STATS`.
+
+### Build method and result
+
+- Configure reused the unchanged `cmake/llama` six `.a` archives, runtime objects, `libps5lm_heap.a` and stubs from `review3-linkonly-20261230T011421Z`.
+- The modified `wp0_harness.cpp` was compiled fresh with `ps5cxx`: `COMPILE_EXIT_CODE=0`.
+- Five warnings at lines 390, 391, 722, 1061 and 1339 were classified as pre-existing; zero new warnings were reported.
+- A fresh unsigned `llvm-pie.elf` was linked with `prospero-lld`: `LINK_EXIT_CODE=0`.
+- The normal `build-wp0-ps5.sh` was intentionally not executed because Gemini reports that it signs/stages the title. A separate compile/link-only invocation was used.
+
+The result therefore represents a reported fresh compile of the changed harness and a fresh link, with dependency archives/runtime objects reused. It is not a clean rebuild of every runtime dependency from source.
+
+### Reported artifact outputs
+
+| Artifact | Bytes | SHA-256 |
+|---|---:|---|
+| `wp0_harness.o` | 212,328 | `4785F78502289C29C3A2610C284E3101AC5273713FF6F451CDB74074128FB7D6` |
+| `llvm-pie.elf` | 144,975,448 | `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88` |
+
+The object reportedly contains undefined references to `ggml_backend_cpu_buffer_type` and `llama_model_load_from_file`, and the expected expert regex literal. The final ELF is described as ELF 64-bit LSB PIE, x86-64, dynamically linked, with debug info and not stripped.
+
+The artifacts directory reportedly contains only `llvm-pie.elf`; no `eboot.elf`, `eboot.bin` or `title/` directory was created. The prior reference ELF is reported intact at SHA-256 `D31B6845F2CF87F78D545EB78DE21BFA1FCDE9D1B15024A1DC58230ECC50495C`.
+
+### Reported boundary verification
+
+Gemini reports unchanged post-build WP0 root status (` m third_party/llama.cpp`, `?? ps5/wp0_harness/`), unchanged llama.cpp status, and: `SIGNED=NO`, `PACKAGED=NO`, `ENV_EDITED=NO`, `INSTALLED=NO`, `PS5_LAUNCHED=NO`, `COMMIT_PUSH=NO`.
+
+The report is stored locally at:
+
+- WSL: `/home/josh/src/PS5LM-wp0/build/wp0-phase35n-compile-link/phase35n-compilelink-20261230T033520Z/logs/phase35n-compile-link.txt`.
+- Windows: `D:\\CODEX\\SCRATCH\\wsl_phase35n_compile_link_phase35n-compilelink-20261230T033520Z.txt` (8,547 bytes).
+
+The local log and binaries have not yet been provided to ChatGPT as retrievable artifacts. Consequently, the commands, toolchain outputs, warning classification, output formats, symbols/imports and hashes remain Gemini-reported and require independent inspection.
+
+### Updated next gate
+
+**Current state: OWNER-REPORTED COMPILE/LINK PASS — INDEPENDENT UNSIGNED ARTIFACT AUDIT PENDING.**
+
+Obtain the full compile/link log and the two output artifacts (or an independently verifiable package/manifest). Recheck source/submodule identity, exact commands and exit codes, compiler warnings, ELF type/imports/dependencies, object symbols, and recomputed SHA-256 values. Do not sign, package, edit environment/configuration, install or launch under this approval. Production title `PPSA99575` remains untouched.
+
+The compile/link report does not establish successful PS5 runtime model loading, sequence-clone behavior, M4 generation, sequence cleanup, GPU allocation stability, APR hardware operation or the full 16-combination/40-cycle acceptance matrix.

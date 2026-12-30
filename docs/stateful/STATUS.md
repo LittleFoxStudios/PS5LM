@@ -1,8 +1,8 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-30  
-**Current phase:** WP0 Phase 3.5N — artifact audit closed with documented provenance limitation; isolated PS5 SDK compile/link approved  
-**Current gate:** Owner approved PS5 SDK compile/link for isolated WP0 title `PPSA99576` only. REVIEW_5 diff and embedded Python source-contract test were independently inspected; owner reports 52 host tests passed. The 14-file post-patch WSL inventory is available; 11 files reportedly match the untouched Windows T8_2 baseline. The remaining 208-byte `tests/test_wp0_review.py` difference is explained by a POSIX portability adjustment and predates the C++ patch by supplied mtime/diff evidence, but no pre-Phase-3.5K WSL hash exists, so it is not cryptographically proven unchanged. Compile/link has not yet been run under this approval. Signing, packaging, environment edits, installation and console launch remain separate unauthorized gates. See [WP0 Phase 3.5N](audits/WP0_PHASE3_5N_ARTIFACT_AUDIT_CLOSURE_AND_PS5_COMPILE_LINK_APPROVAL.md).
+**Current phase:** WP0 Phase 3.5N — artifact audit closed with documented provenance limitation; isolated PS5 SDK compile/link reported PASS; unsigned artifact audit pending  
+**Current gate:** Gemini owner-reports a successful PS5 SDK compile and unsigned link for isolated WP0 title `PPSA99576` (`phase35n-compilelink-20261230T033520Z`). The report says `wp0_harness.cpp` compiled fresh and a fresh unsigned `llvm-pie.elf` linked, while configure/runtime dependencies and six CMake archives were reused from the earlier REVIEW_3 link-only build. The build log and binaries remain at owner-local WSL/Windows paths and have not yet been independently inspected in this chat; classify the result as **OWNER-REPORTED PASS — INDEPENDENT ARTIFACT AUDIT PENDING**. The REVIEW_5 patch/test review and 52 host-test result remain recorded, including the missing historical WSL inventory limitation for `tests/test_wp0_review.py`. The build produced only `llvm-pie.elf`; no `eboot.elf`, `eboot.bin` or title directory was generated. Signing, packaging, environment edits, installation, console launch and production title `PPSA99575` remain outside the approval. The next gate is independent unsigned ELF/build-log audit, not deployment. See [WP0 Phase 3.5N](audits/WP0_PHASE3_5N_ARTIFACT_AUDIT_CLOSURE_AND_PS5_COMPILE_LINK_APPROVAL.md).
 
 **Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9's manual 63/63 replay is now supplemented by a verified run of the actual patch helper in a separate disposable checkout. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md) for the current WSL discovery and blockers, and [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md) for the Windows/T10 baseline. Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
 
@@ -1311,3 +1311,62 @@ The owner supplied the complete post-patch 14-file WSL inventory and reports 11 
 **Owner authorization recorded:** proceed with PS5 SDK compile/link for isolated WP0 title `PPSA99576` only. The compile/link is approved but not yet performed. Preserve the current approved patch, REVIEW_3 safeguards and pinned llama.cpp. Capture SDK/toolchain identity, exact commands, source/submodule HEADs, exit codes, compiler/linker logs, unsigned ELF size/hash, dependency/import audit and before/after status. Stop on unexpected source/submodule changes or any step that would sign, stage, package or edit app configuration.
 
 **Not authorized by this gate:** signing, packaging, environment changes, install, console launch, production title `PPSA99575`, WP1/production Stateful integration. The 16 configuration combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. See [WP0_PHASE3_5N_ARTIFACT_AUDIT_CLOSURE_AND_PS5_COMPILE_LINK_APPROVAL.md](audits/WP0_PHASE3_5N_ARTIFACT_AUDIT_CLOSURE_AND_PS5_COMPILE_LINK_APPROVAL.md).
+
+
+## 32. WP0 Phase 3.5N — PS5 SDK compile/link execution (2026-12-30)
+
+**Evidence classification:** Gemini owner-reported build result; the raw build log and output binaries have not yet been independently inspected by ChatGPT.
+
+Gemini reports that isolated WP0 compile/link run `phase35n-compilelink-20261230T033520Z` completed with configure, compile and link success for title `PPSA99576`.
+
+### Source, toolchain and preflight (owner-reported)
+
+- WP0 root: `/home/josh/src/PS5LM-wp0`; branch `wp0/sequence-clone-harness`; HEAD `03eaf691c1012f8d4d99e8107eeef0db5ae8151e`.
+- Pinned llama.cpp: `d2bceda3de6d61429b885f4f012bc983c6dcfd50`; Gemini reports the submodule status was unchanged (90 status lines before/after).
+- `wp0_harness.cpp`: 107,056 bytes; SHA-256 `BD780794018FE1E9633558483370B5F995B695717D3863B705E5EAB075827EC3`.
+- PS5 SDK revision: `b83202be73e930050e00de0f1b4d9ec46c0391bf`; SDK fork HEAD: `88d6e41ec7ee7e76d871ff14cd78b5cc4c8e5989`.
+- Compiler: Ubuntu clang 18.1.3, target `x86_64-sie-ps5`; linker: Ubuntu LLD 19.1.1; CMake 3.28.3; Ninja 1.11.1.
+- RADV archive: `libvulkan_radeon.ps5.a`; Gemini reports `RADV_PS5_SUBMIT_STATS` was present.
+
+### Configure, compile and link result (owner-reported)
+
+- Configure reused the unchanged `cmake/llama` six static archives, runtime objects, `libps5lm_heap.a` and stubs from `review3-linkonly-20261230T011421Z`.
+- `wp0_harness.cpp` was compiled fresh with `ps5cxx`; reported `COMPILE_EXIT_CODE=0`.
+- Five warnings were reported at source lines 390, 391, 722, 1061 and 1339, all classified by Gemini as pre-existing; zero new warnings were reported.
+- A fresh unsigned `llvm-pie.elf` was linked with `prospero-lld`; reported `LINK_EXIT_CODE=0`.
+- The normal `build-wp0-ps5.sh` was not run because Gemini reports that script signs/stages outputs. The compile/link-only route was used instead.
+
+This is a successful owner-reported compile of the changed harness and fresh link using reused dependency archives/objects. It is **not** evidence of a clean rebuild of every runtime dependency from source.
+
+### Reported outputs
+
+| Artifact | Size | SHA-256 |
+|---|---:|---|
+| `wp0_harness.o` | 212,328 B | `4785F78502289C29C3A2610C284E3101AC5273713FF6F451CDB74074128FB7D6` |
+| `llvm-pie.elf` | 144,975,448 B | `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88` |
+
+Gemini reports that `wp0_harness.o` contains undefined references to `ggml_backend_cpu_buffer_type` and `llama_model_load_from_file`, plus the expected expert-regex literal. The linked ELF is described as an ELF 64-bit LSB PIE executable for x86-64, dynamically linked, with debug info and not stripped.
+
+The build's `artifacts/` directory reportedly contains only `llvm-pie.elf`; it contains no `eboot.elf`, `eboot.bin` or `title/` directory. The prior reference ELF is reported intact at SHA-256 `D31B6845F2CF87F78D545EB78DE21BFA1FCDE9D1B15024A1DC58230ECC50495C`.
+
+### Boundary and status
+
+Gemini reports unchanged post-build root Git status (` m third_party/llama.cpp`, `?? ps5/wp0_harness/`), unchanged llama.cpp status, and these boundaries: `SIGNED=NO`, `PACKAGED=NO`, `ENV_EDITED=NO`, `INSTALLED=NO`, `PS5_LAUNCHED=NO`, `COMMIT_PUSH=NO`.
+
+Reported log locations:
+
+- WSL: `/home/josh/src/PS5LM-wp0/build/wp0-phase35n-compile-link/phase35n-compilelink-20261230T033520Z/logs/phase35n-compile-link.txt`.
+- Windows copy: `D:\\CODEX\\SCRATCH\\wsl_phase35n_compile_link_phase35n-compilelink-20261230T033520Z.txt` (8,547 bytes).
+
+The raw log has not yet been uploaded to the documentation repository or REVIEW_6, and neither output binary has been independently re-hashed or inspected in this review. All hashes, toolchain details, warning classification and boundary flags in this section are therefore explicitly **Gemini-reported**.
+
+### Current progression and next gate
+
+1. **Completed:** REVIEW_5 source diff/test review and closure of Phase 3.5K artifact audit, with the documented historical WSL inventory limitation retained.
+2. **Completed by owner report:** isolated PS5 SDK compile of the patched harness and fresh unsigned link for `PPSA99576`.
+3. **Current gate:** independent unsigned artifact audit. Obtain the full 8,547-byte compile/link log plus `wp0_harness.o` and `llvm-pie.elf` (or a verifiable artifact package/manifest). Verify exact commands, source and submodule identity, warning counts, object/ELF format, symbols/imports/dependencies, and recomputed SHA-256 values.
+4. **Not authorized:** signing, packaging, environment edits, installation, console launch, or any change to production title `PPSA99575`. These require separate explicit approval.
+5. **Later runtime gates:** corrected model load; seq0-to-seq1 clone; M4 append; generation; seq1 cleanup; and seq0 invariant checks.
+6. **Full acceptance remains open:** all 16 configuration combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity.
+
+The compile/link result does not prove PS5 runtime success, successful MoE model loading, sequence-clone behavior, or the full WP0 acceptance matrix.
