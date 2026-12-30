@@ -1,8 +1,8 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-30  
-**Current phase:** WP0 Phase 3.5N — artifact audit closed with documented provenance limitation; isolated PS5 SDK compile/link reported PASS; unsigned artifact audit pending  
-**Current gate:** Gemini owner-reports a successful PS5 SDK compile and unsigned link for isolated WP0 title `PPSA99576` (`phase35n-compilelink-20261230T033520Z`). The report says `wp0_harness.cpp` compiled fresh and a fresh unsigned `llvm-pie.elf` linked, while configure/runtime dependencies and six CMake archives were reused from the earlier REVIEW_3 link-only build. The build log and binaries remain at owner-local WSL/Windows paths and have not yet been independently inspected in this chat; classify the result as **OWNER-REPORTED PASS — INDEPENDENT ARTIFACT AUDIT PENDING**. The REVIEW_5 patch/test review and 52 host-test result remain recorded, including the missing historical WSL inventory limitation for `tests/test_wp0_review.py`. The build produced only `llvm-pie.elf`; no `eboot.elf`, `eboot.bin` or title directory was generated. Signing, packaging, environment edits, installation, console launch and production title `PPSA99575` remain outside the approval. The next gate is independent unsigned ELF/build-log audit, not deployment. See [WP0 Phase 3.5N](audits/WP0_PHASE3_5N_ARTIFACT_AUDIT_CLOSURE_AND_PS5_COMPILE_LINK_APPROVAL.md).
+**Current phase:** WP0 Phase 3.5O — REVIEW_6 compile/link evidence partially audited; source and object hashes independently match; final unsigned ELF payload audit pending  
+**Current gate:** REVIEW_6 compile/link evidence has been partially independently audited. SHA-256 for the uploaded `wp0_harness.cpp`, `test_wp0_moe_override.py` and 212,328-byte `wp0_harness.o` independently matches the build report; the object is ELF64 little-endian x86-64 ET_REL and contains the expected CPU-buffer/model-load undefined references, static override symbol and expert regex string. The `llvm-pie.elf` Git LFS pointer declares 144,975,448 bytes (138.26 MiB) and an OID matching the reported build SHA-256. The actual LFS payload was not fetched for direct byte-hash/ELF dynamic-section inspection, and the raw build log omits the exact linker command line. Current status: **PARTIAL PASS — FINAL UNSIGNED ELF AUDIT PENDING**. No signing, packaging, environment edits, installation, console launch or production title `PPSA99575` changes are authorized. See [WP0 Phase 3.5O](audits/WP0_PHASE3_5O_REVIEW6_COMPILE_LINK_EVIDENCE_AUDIT.md).
 
 **Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9's manual 63/63 replay is now supplemented by a verified run of the actual patch helper in a separate disposable checkout. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md) for the current WSL discovery and blockers, and [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md) for the Windows/T10 baseline. Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
 
@@ -1370,3 +1370,26 @@ The raw log has not yet been uploaded to the documentation repository or REVIEW_
 6. **Full acceptance remains open:** all 16 configuration combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity.
 
 The compile/link result does not prove PS5 runtime success, successful MoE model loading, sequence-clone behavior, or the full WP0 acceptance matrix.
+
+
+## 33. WP0 Phase 3.5O — REVIEW_6 compile/link evidence audit (2026-12-30)
+
+The owner uploaded REVIEW_6 to `LittleFoxStudios/GPT`. ChatGPT independently fetched the README, complete compile/link log, Phase 3.5K diff, Python source-contract test, patched C++ source, object file and ELF LFS pointer.
+
+Independent SHA-256 recomputation passed for:
+- `wp0_harness.cpp`: 107,056 bytes, `BD780794018FE1E9633558483370B5F995B695717D3863B705E5EAB075827EC3`.
+- `test_wp0_moe_override.py`: 4,085 bytes, `4AAD1CB7DA160ACABC8ECC23FBB56C17845F422550A020FE75C42B07FA887D7F`.
+- `wp0_harness.o`: 212,328 bytes, `4785F78502289C29C3A2610C284E3101AC5273713FF6F451CDB74074128FB7D6`.
+
+The object parsed as ELF64 little-endian, ET_REL, x86-64, with 308 sections. Its symbol table contains undefined references to `ggml_backend_cpu_buffer_type` and `llama_model_load_from_file`, plus the static `cpu_moe_overrides` symbol. The expert regex string is present in the object's read-only string data. The object hash matches the build log exactly.
+
+The `llvm-pie.elf` Git LFS pointer is 134 bytes in the Git tree, but declares an LFS payload of 144,975,448 bytes (approximately 138.26 MiB) with SHA-256 `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88`. This OID matches the SHA-256 and size in the compile/link log and README. The earlier observation of a 134-byte Git blob was the pointer size, not the executable size. The actual LFS payload bytes were not retrieved for independent byte-level hash and ELF header/dynamic-dependency inspection in this review.
+
+The raw compile/link log prints the complete harness compile command and exit 0, but not the exact linker command line. It reports six reused llama.cpp archives and reuse of runtime objects/heap/stubs from the prior REVIEW_3 link-only build; it is therefore a fresh harness compile and fresh link, not a clean source rebuild of every dependency. Five compiler warnings are listed. Gemini labels them pre-existing and none are from the newly inserted override lines, but no pre-patch compiler log is included for a strict baseline comparison. The source header's historical "NOT compiled, linked" note is now stale; no source edit was made during this audit.
+
+REVIEW_6 upload commit: `6e96ba71cd3725579c3a136ba26dac5d6e0c053c`.  
+Separate LFS pointer commit: `2c31ac7d1b8c348da8bc82c2eba1ab2037325bdc`.
+
+**Current disposition: PARTIAL PASS — source and object artifact identities independently verified; LFS pointer metadata matches; final unsigned ELF payload audit and exact linker-command provenance remain open.** Signing, packaging, environment changes, installation, console launch and production title `PPSA99575` remain unauthorized. The 16 configuration combinations, 40 lifecycle cycles, corrected model load, sequence cloning/M4/generation/cleanup, total GPU allocation stability and APR hardware activity remain unverified.
+
+See [WP0 Phase 3.5O — REVIEW_6 compile/link evidence audit](audits/WP0_PHASE3_5O_REVIEW6_COMPILE_LINK_EVIDENCE_AUDIT.md).
