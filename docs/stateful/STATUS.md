@@ -1,10 +1,10 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-30  
-**Current phase:** WP0 Phase 3.5Q — signing/fSELF conversion and local staging for isolated PPSA99576 explicitly approved; execution pending  
-**Current gate:** Owner has explicitly approved signing/fSELF conversion and local staging for isolated WP0 title `PPSA99576` only. Execution is pending. The input must be rechecked against the 144,975,448-byte ELF and SHA-256 `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88`. Do only the narrow SDK conversion/sign/stage operations; do not run an all-in-one build/package path. ZIP packaging is explicitly excluded. No environment edits, installation, console launch or production title `PPSA99575` mutation is authorized. After execution, independently audit the signed/staged output before seeking any further approval. The unsigned ELF must not be installed or launched. See [WP0 Phase 3.5Q](audits/WP0_PHASE3_5Q_SIGNING_FSELF_STAGING_AUTHORIZATION.md).
+**Current phase:** WP0 Phase 3.5T — owner-reported single-transaction PS5 runtime PASS for 65,536 context / 8,192 output / 1,024-token M4; independent raw-log read-back pending  
+**Current gate:** The owner reports that the same audited Phase 3.5Q EBOOT completed one dashboard-launched WP0 transaction under run ID `phase35t-retry-20261230T064800Z`: model hash/backend init, corrected MoE model load, 65,536 context, seq0 prefill, seq0→seq1 clone, M4 prefill, exactly 8,192 output tokens, seq1 cleanup and seq0 invariance, followed by clean `exit_code=0`. Reported combined clone + M4 prefill + first-token latency was 6.6432 s; minimum Direct Memory was 4.10 GiB. The supplied summary reports zero allocation failures/device losses. This is **SCOPED PASS — MATRIX INCOMPLETE**, not full WP0 acceptance. Raw JSONL/raw log and model manifest still need to be placed in REVIEW_10 for independent event-level audit. Temporary WP0 environment settings remain active by owner choice; because `/data/PS5LM/env.txt` is shared, keep production title `PPSA99575` closed until the original environment is restored. Total GPU allocation stability and APR hardware activity remain UNVERIFIED. See [WP0 Phase 3.5T](audits/WP0_PHASE3_5T_SINGLE_TRANSACTION_RUNTIME_PASS.md).
 
-**Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9's manual 63/63 replay is now supplemented by a verified run of the actual patch helper in a separate disposable checkout. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md) for the current WSL discovery and blockers, and [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md) for the Windows/T10 baseline. Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
+**Implementation status:** One fresh 65,536 / 8,192 / 1,024 runtime transaction is now reported PASS on the corrected Phase 3.5Q binary. The remaining 15 entries in the 16-case context/output/M4 matrix, 20 lifecycle cycles per context tier (40 total), total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -1432,3 +1432,31 @@ Required evidence: exact tool/command/version, full logs/exit codes, signed/fSEL
 **Current state: OWNER APPROVAL RECEIVED — SIGNING/STAGING EXECUTION PENDING.** Next is independent audit of signed/staged artifacts. ZIP packaging may be considered only in a later separate approval. Installation and console launch each require separate explicit owner approval.
 
 See [WP0 Phase 3.5Q — signing/fSELF conversion and staging authorization](audits/WP0_PHASE3_5Q_SIGNING_FSELF_STAGING_AUTHORIZATION.md).
+
+
+## 36. WP0 Phase 3.5T — corrected-binary single-transaction PS5 runtime pass (2026-12-30)
+
+The owner reports a complete dashboard-launched WP0 single-transaction pass on the same audited Phase 3.5Q signed EBOOT, without source modification, rebuild, re-sign, reinstall or binary replacement. Run ID: `phase35t-retry-20261230T064800Z`.
+
+The owner-supplied event summary reports:
+- total wall time 873.529 s; clean process exit `exit_code=0`;
+- synchronous model-file SHA-256 completed and `before_backend_init` emitted at 360.666 s;
+- Qwen4 model load completed in 19.922 s with the CPU expert override;
+- 65,536-context initialization completed in 1.532 s;
+- effective configuration valid, `n_seq_max=2`, unified KV, Flash Attention, Q8_0 K/V, fused KV rows active, `LLAMA_COMPACT_KPOOL=0`, `LLAMA_KV_ROWS_DISABLE` unset;
+- seq0 prefill completed; clone duration 16.68 ms and destination equivalence passed;
+- M4 prefill of 1,024 tokens completed in 6.266 s;
+- first token in 360.6 ms; combined clone + M4 + first token 6.6432 s (under the 15-second target);
+- exactly 8,192 / 8,192 requested tokens generated;
+- seq1 cleanup verified in 16.02 ms; seq1 empty;
+- seq0 tensor, fingerprint and Kpool matches all true;
+- Direct Memory minimum 4,406,116,352 bytes (approximately 4.10 GiB), 162 samples and zero invalid samples;
+- reported graph allocation/free deltas zero, graph peak 74,052,648 bytes, heap peak 210 MiB, zero libc fallbacks, allocation failures and device losses.
+
+**Disposition:** OWNER-REPORTED SCOPED PASS for the single 65,536 / 8,192 / 1,024 transaction. This is the first reported complete runtime transaction after the MoE expert override correction. The complete runtime JSONL/raw log have not yet been placed in the ChatGPT-readable REVIEW_10 packet, so the event chronology and metrics remain owner-supplied and require independent raw-evidence read-back.
+
+The supplied summary explicitly leaves `total_gpu_alloc_stability=UNVERIFIED`; APR hardware activity is also not proven. The remaining 15 matrix entries, 20 lifecycle cycles at each context tier (40 total), total GPU allocation stability and APR hardware activity remain open. No WP1/production Stateful integration is authorized.
+
+The temporary WP0 environment remains active by owner choice (`ENV_RESTORED=NO`). `/data/PS5LM/env.txt` is a shared path; production title `PPSA99575` must remain closed while WP0-specific settings are active. Restore the original 16-byte environment before returning to ordinary production-app use. Owner reports that production title and checkout were untouched.
+
+Required next evidence: retrieve the run's `wp0-phase35t-retry-20261230T064800Z.jsonl`, matching raw `.log`, and the `app.log` / `llama.log` snapshots into REVIEW_10. Independently verify event order, hashes, token counts, transaction summary, sequence invariance, memory samples and clean exit before authorizing the full matrix.
