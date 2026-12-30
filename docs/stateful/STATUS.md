@@ -1,8 +1,8 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-30  
-**Current phase:** WP0 Phase 3.5P — owner reports read-only unsigned ELF audit PASS; independent raw-report read-back pending  
-**Current gate:** Gemini owner-reports a completed read-only unsigned ELF inspection for build `phase35n-compilelink-20261230T033520Z` in `wsl_phase35n_elf_readobj.txt` (9,373,044 bytes; 423,044 lines). The supplied summary reports matching ELF size/SHA-256, `ET_DYN` PIE header, no `PT_INTERP`, eight PS5 `.prx/.sprx` dependencies, expected WP0 symbols and the full expanded linker command on line 16. The actual report is not in the linked REVIEW_6 directory and was not retrievable during this review, so this is **OWNER-REPORTED READ-ONLY ELF AUDIT PASS — INDEPENDENT REPORT READ-BACK PENDING**. No install or launch of the unsigned ELF. Signing/fSELF conversion and staging for isolated `PPSA99576` is the next proposed separate approval gate; optional mode-`0755` ZIP packaging must be explicitly scoped. Installation and console launch remain separate unauthorized gates. See [WP0 Phase 3.5P](audits/WP0_PHASE3_5P_READ_ONLY_UNSIGNED_ELF_AUDIT.md).
+**Current phase:** WP0 Phase 3.5Q — signing/fSELF conversion and local staging for isolated PPSA99576 explicitly approved; execution pending  
+**Current gate:** Owner has explicitly approved signing/fSELF conversion and local staging for isolated WP0 title `PPSA99576` only. Execution is pending. The input must be rechecked against the 144,975,448-byte ELF and SHA-256 `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88`. Do only the narrow SDK conversion/sign/stage operations; do not run an all-in-one build/package path. ZIP packaging is explicitly excluded. No environment edits, installation, console launch or production title `PPSA99575` mutation is authorized. After execution, independently audit the signed/staged output before seeking any further approval. The unsigned ELF must not be installed or launched. See [WP0 Phase 3.5Q](audits/WP0_PHASE3_5Q_SIGNING_FSELF_STAGING_AUTHORIZATION.md).
 
 **Implementation status:** The historical Rev3.2 65,536-context / 8,192-output / 1,024-token-M4 transaction remains a single-case pass only; the 16 parameter combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain unverified. T7–T8.2 source/package corrections passed their independent reviews; T9's manual 63/63 replay is now supplemented by a verified run of the actual patch helper in a separate disposable checkout. T10's local worktree and Windows environment observations are Gemini-reported; ChatGPT independently verified the published T10 hashes, GitHub branch comparison and the published WP0 build-script requirements, but did not inspect the user's local filesystem. See [audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_5A_WSL_TOOLCHAIN_READINESS_CHECKPOINT.md) for the current WSL discovery and blockers, and [audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md](audits/WP0_PHASE3_4_TOOLCHAIN_READINESS_CHECKPOINT.md) for the Windows/T10 baseline. Konvo remains the canonical owner of story/chat state; PS5LM remains inference-runtime state only. Production Stateful integration remains unauthorized.
 
@@ -1417,3 +1417,18 @@ This is technically coherent with the PS5-target PIE build. In particular, ELF t
 **Current status:** OWNER-REPORTED READ-ONLY ELF AUDIT PASS — INDEPENDENT RAW-REPORT READ-BACK PENDING. The next proposed gate is separate explicit approval for signing/fSELF conversion and staging to isolated title `PPSA99576` only. State explicitly whether optional ShadowMountPlus mode-`0755` ZIP packaging is included. Installation and console launch each require separate approval. Full WP0 runtime acceptance remains unverified.
 
 See [WP0 Phase 3.5P — read-only unsigned ELF audit](audits/WP0_PHASE3_5P_READ_ONLY_UNSIGNED_ELF_AUDIT.md).
+
+
+## 35. WP0 Phase 3.5Q — signing/fSELF conversion and staging authorization (2026-12-30)
+
+The owner explicitly approved signing/fSELF conversion and local staging for isolated WP0 title `PPSA99576` only. This is authorization, not evidence that signing or staging has happened.
+
+The input is the Phase 3.5N unsigned ELF, 144,975,448 bytes, SHA-256 `A1C33BA9C6FCED01209EB8DC069122449A798F094D9F8EC2FF6D912BCB2A9C88`. Recheck this exact identity immediately before use. Inspect actual SDK/Native Tool syntax and narrow stage operations first; avoid any all-in-one script that would package or perform excluded actions.
+
+**Explicit exclusions:** ZIP packaging (including mode-`0755` ShadowMountPlus archive), environment/configuration edits, installation/import, console launch, production title `PPSA99575`, and production checkout `D:\\CODEX\\PS5LM`. Those remain unauthorized. The unsigned ELF must not be installed or launched.
+
+Required evidence: exact tool/command/version, full logs/exit codes, signed/fSELF type, staged title ID and file inventory, per-file sizes/SHA-256, unchanged unsigned input hash, source/submodule identity and before/after status. Stop on input mismatch, ambiguous title target, unexpected mutation or any attempt to enter an excluded gate.
+
+**Current state: OWNER APPROVAL RECEIVED — SIGNING/STAGING EXECUTION PENDING.** Next is independent audit of signed/staged artifacts. ZIP packaging may be considered only in a later separate approval. Installation and console launch each require separate explicit owner approval.
+
+See [WP0 Phase 3.5Q — signing/fSELF conversion and staging authorization](audits/WP0_PHASE3_5Q_SIGNING_FSELF_STAGING_AUTHORIZATION.md).
