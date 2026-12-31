@@ -1,8 +1,8 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-31  
-**Current phase:** WP0 Phase 3.6A — selector-based multi-configuration test preparation; Phase 3.5T one-shot runtime independently audited PASS; full acceptance remains open  
-**Current gate:** REVIEW_13 documents Phase 3.6A selector/prelog source changes and host-test evidence; REVIEW_14 now closes the selector-test counter race with an exact two-line atomic-counter correction. ChatGPT independently compared the REVIEW_13 and REVIEW_14 source files and recomputed both SHA-256 values. The REVIEW_14 host evidence reports 136 selector checks and CTest 2/2 passing. The modified production wp0_harness.cpp was not compiled by the safety-test-only host build. No PS5 target compile/build/sign/package/install/launch for the selector changes has been authorized or performed. The modified production wp0_harness.cpp was not compiled by the safety-test-only host build. No PS5 target compile/build/sign/package/install/launch for the selector changes has been authorized or performed. The prior REVIEW_10 RAW_LOGS capture contains the Phase 3.5T JSONL event stream for run ID `phase35t-retry-20261230T064800Z`; ChatGPT independently parsed 1,048 records, including the effective configuration, transaction digest and summary. The single transaction confirms exactly 8,192 output tokens, seq0 tensor/fingerprint/Kpool invariance, verified seq1 cleanup, 6.6432 s combined clone + M4 + first-token latency, and 4.10 GiB minimum largest-free-block measurement. The harness verdict remains **SCOPED PASS — MATRIX INCOMPLETE**, with clean exit code 0. The remaining 15 configuration combinations, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain open/unverified. The separate matching text `.log` and model manifest are not in the capture; their absence does not block the structured JSONL audit. Production application `PPSA99575` is not installed on the console; temporary WP0 environment settings remain active by owner choice. See [WP0 Phase 3.5T](audits/WP0_PHASE3_5T_SINGLE_TRANSACTION_RUNTIME_PASS.md).
+**Current phase:** WP0 Phase 3.6A — selector-enabled target runtime has one independently audited default-tuple pass; the full configuration/lifecycle acceptance matrix remains incomplete
+**Current gate:** REVIEW_23 confirms the installed selector-capable PPSA99576 binary completed one default 65,536 / 8,192 / 1,024 transaction with fresh log paths, exit code 0 and no crash. Next recommended gate: one non-default env-file selector run using all three selector keys and fresh run-specific logs, then the remaining configuration tuples. No WP1/production integration is authorized. See §40 and [the REVIEW_23 audit](audits/WP0_PHASE3_6A_REVIEW23_SINGLE_TRANSACTION_RUNTIME_PASS.md).
 
 **Implementation status:** One fresh 65,536 / 8,192 / 1,024 runtime transaction is now independently audited PASS on the corrected Phase 3.5Q binary. The remaining 15 entries in the 16-case context/output/M4 matrix, 20 lifecycle cycles per context tier (40 total), total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
 
@@ -1504,3 +1504,54 @@ The published Git status reports branch wp0/sequence-clone-harness at root HEAD 
 **Disposition:** REVIEW_14 closes the specific test-counter data-race finding. Phase 3.6A host-side test correction is reviewed. Production PS5-target compilation remains a separate authorization gate; no PS5 compile/build/sign/package/install/launch has occurred. The one-shot Phase 3.5T runtime pass remains the only independently audited PS5 transaction. The 16 runtime tuples, 40 lifecycle cycles, total GPU allocation stability and APR hardware activity remain open. Production Stateful integration remains unauthorized.
 
 See [REVIEW_14 evidence packet](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_14).
+
+
+## 40. WP0 Phase 3.6A — REVIEW_23 clean default-selector runtime pass (2026-12-31)
+
+Evidence packet: [REVIEW_23](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_23). This supersedes the earlier §38–39 gate statement that PS5-target compilation and launch had not yet occurred. REVIEW_23 was one explicitly authorized launch of the already installed WP0 title `PPSA99576`; it did not rebuild, resign, repackage, reinstall or remount the title.
+
+### Runtime result
+
+Run ID: `phase36a-diag-20261231T042435Z`.
+
+- Launch: one manual home-screen launch; PID 107, app ID `0x00004018`; observed runtime approximately 14m35s.
+- Exit: harness `exit_code=0`; no crash or SIGSYS; ShadowMount sandbox/runtime layers released cleanly.
+- The stale-log diagnosis from §22 is confirmed: the old Phase 3.5T destinations tripped the exclusive-log overwrite guard. The fresh Phase 3.6A paths allowed the same installed binary to pass that guard and complete the selected transaction.
+- Fresh raw log: `/data/PS5LM/wp0-phase36a-diag-20261231T042435Z.log`, 541,631 bytes, owner-reported SHA-256 `F55C9FFCA926A9CFE3EA51B790C730815EAA28962957391E20BFF11F3129ED16`.
+- Fresh JSONL: `/data/PS5LM/wp0-phase36a-diag-20261231T042435Z.jsonl`, 389,818 bytes / 1,049 lines, owner-reported SHA-256 `2E285DCCE8256B5655955EFFE25595D57FD421BB21E665C1D414EE0347E160CE`.
+- `env.txt` readback: 243 bytes, SHA-256 `E2EDA2BC3C585AEDA86E9C0949AE5524008D1F4C46C52B7BE055D50682FFD98E`. Historical Phase 3.5T log files retained exact byte/hash matches. Production title `PPSA99575` was not touched.
+
+### Independent evidence readback
+
+ChatGPT fetched all nine REVIEW_23 files from `LittleFoxStudios/GPT` `main`, including the standalone raw log and JSONL. The JSONL Git blob `82b6c087904bd2117213b1bb96ac675783c45981` was independently parsed: 1,049 records, zero malformed JSON records. Event counts: 1 selector_config, 167 memory, 878 llama_log, 1 effective_config, 1 tx and 1 summary. The raw-log Git blob is `5b4a9b12f0bd9192524b42948c7bf965b63942b4`.
+
+The records show the Qwen4-35B-A3B-RP-Uncensored target loaded with effective context 65,536, `n_seq_max=2`, unified KV, Flash Attention, fused KV rows, Q8_0 K/V cache and MoE streaming enabled. The one transaction selected `65536x8192xm4=1024` and reports:
+
+| Check | Result |
+|---|---:|
+| Requested/generated output | 8,192 / 8,192 |
+| Clone | 17.107 ms |
+| M4 prefill (1,024 tokens) | 6.288897 s |
+| First token | 362.501 ms |
+| Combined clone + M4 + first token | 6.6685 s |
+| seq0 tensor / fingerprint / Kpool invariance | all true |
+| seq1 refreshed / empty / cleanup verified | all true |
+| Direct Memory sampled minimum | 4,399,824,896 B (~4.10 GiB), 162 valid samples |
+| Allocation failures / device loss / graph allocation delta | zero / zero / zero |
+| 8K stress / 16K stress | true / false |
+
+Latency is below the owner-approved strict 15-second target for this tested tuple. The sampled Direct Memory minimum is above the 0.75 GiB threshold, but the event states `mem_snapshot_semantics=point_in_time_not_intra_call_peak`; it is not a complete intra-call peak proof. Total GPU allocation stability remains `UNVERIFIED), as does APR hardware activity.
+
+### Important selector limitation
+
+This run did **not** exercise the new environment selector path: the JSONL records `selector_source="default"`, `env_origin="none"`, with all three requested selector values at default. It proves the Phase 3.6A selector-capable binary starts and completes the default tuple, but does not yet prove that an env-file override is consumed and applied.
+
+The harness summary records one completed transaction, 15 remaining context/output/M4 tuples, no lifecycle cycles, `stress_16k_ok=false`, and `required_matrix_complete=false`. The overall verdict is correctly `SCOPED_PASS_MATRIX_INCOMPLETE), not a full WP0 pass.
+
+### Next recommended gate — not yet authorized
+
+1. Run one selector-backed one-shot using a remaining valid tuple, preferably `PS5LM_WP0_CTX_TIER=65536`, `PS5LM_WP0_OUTPUT_TIER=8192`, `PS5LM_WP0_M4_LEN=4096`. The selector implementation requires all three values together, from one origin, with `PS5LM_WP0_SINGLE_TX=1); the tuple satisfies the guard `m4 + output + 256 < context`.
+2. Give that run a fresh unique run ID and two unused output paths. Verify `selector_source="env"`, `env_origin="env_file"`, exact selected tuple and a passing transaction before proceeding to the remaining matrix. Use one launch per tuple and preserve every prior log.
+3. Before lifecycle testing, reconcile the scope wording: current `STATUS.md` and the harness summary model 20 cycles at each context tier (40 total), while §4.6 of `WP0_CODEX_EXECUTION_BRIEF.md` describes 20 cycles at the largest passing workload. Do not expand or reduce the approved lifecycle target by inference.
+
+Still open: the remaining 15 configuration tuples (including the full 16K output capability test), repeated-lifecycle coverage, total GPU allocation stability, APR hardware activity and the scope clarification above. WP1 and production Stateful integration remain unauthorized. No source, binary, build, install, production-title or WP0 worktree mutation was performed by this documentation audit.
