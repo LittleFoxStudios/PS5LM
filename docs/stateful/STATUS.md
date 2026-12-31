@@ -6,7 +6,7 @@
 
 **Implementation status:** The isolated diagnostic worktree now has a shared app-args.txt parser, bounded same-buffer file loading/hash handling, actual shared CLI merge logic, final config validation and separate parse-time versus effective-context telemetry. The latest reported ISO state is root HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e, llama.cpp HEAD d2bceda3de6d61429b885f4f012bc983c6dcfd50, with the existing dirty llama.cpp diff hash ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f. These local identities/preservation results are present in Gemini's evidence packets; ChatGPT independently checked the published source/test contents and selected hashes, but did not inspect the local WSL worktrees directly. The protected ORIG worktree is reported unchanged. The earlier PS5 M4=4,096 run remains a latency failure (23.7632–24.2975 s combined at effective n_ubatch=64); a PS5 run demonstrating n_ubatch=128 has not occurred. Keep the strict <15 s gate, sequence/Kpool invariance and memory-safety gates unchanged. Remaining matrix/lifecycle, 16K stress, representative RP workload, total GPU allocation stability and APR hardware activity remain incomplete or unverified. Production Stateful integration remains unauthorized.
 
-## 1. Verified Git baseline and scope## 1. Verified Git baseline and scope
+## 1. Verified Git baseline and scope
 
 | Item | Verified value |
 |---|---|
@@ -1650,3 +1650,51 @@ The owner approved the design direction to have WP0 read an explicit allowlist o
 See [the detailed REVIEW_35 audit checkpoint](audits/WP0_PHASE3_6A_REVIEW35_CONFIG_OWNERSHIP_AUDIT.md) and [the published REVIEW_35 packet](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_35). Gemini's read-only audit confirms that the exact diagnostic harness SHA matches REVIEW_27, the protected original worktree remains unchanged, and the WP0 harness never reads `app-args.txt`. Its defaults (`n_batch=256`, `n_ubatch=64`) remain active when PPSA99576 starts without harness CLI arguments; `env.txt` supplies WP0 selectors/run/log controls but not batch/ubatch.
 
 The owner-approved shared-config direction remains in force. However, the REVIEW_35 proposed parser must not be implemented as written: it rejects known options present in the owner's actual `app-args.txt`, including `-m`, `-fit`, `-lm`, `-c`, `-np`, `-ctxcp`, `-cram`, `-ctkd`, `-ctvd`, `--host`, `--port`, `--backend-sampling` and `--metrics`. REVIEW_36 is therefore limited to a design-only refinement: inventory the complete actual file, classify imported / WP0-owned-shadow / known non-applicable / unknown options, define precedence and telemetry, and revise the unapplied diff/tests. No source edit, host test execution, build, PS5 action or new launch is authorized by this checkpoint.
+
+
+## 44. WP0 Phase 3.6A — REVIEW_36–REVIEW_38 shared configuration implementation and host checkpoint (2026-12-31)
+
+This section supersedes §43's REVIEW_36 design-only next gate. See the [detailed REVIEW_36–REVIEW_38 implementation checkpoint](audits/WP0_PHASE3_6A_REVIEW36_38_SHARED_CONFIG_IMPLEMENTATION_CHECKPOINT.md) and the published [REVIEW_38_IMPL](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_38_IMPL), [REVIEW_38_IMPL_FOLLOWUP](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_38_IMPL_FOLLOWUP), [REVIEW_38_CHECKPOINT](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_38_CHECKPOINT) and [REVIEW_38_TEST_CONTRACT_FIX](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_38_TEST_CONTRACT_FIX) evidence packets.
+
+### 44.1 Implementation outcome
+
+Following the user-authorized bounded implementation scope, the ISO diagnostic worktree now contains:
+- a shared parser/loader in wp0_shared_config.hpp, including bounded same-buffer parsing/hash provenance, exact 1 MiB boundary handling and deterministic read-error coverage;
+- a single production merge_cli_args helper used by the harness wrapper and called directly by host tests;
+- main-path configuration prepass, shared config load, CLI merge and final validation;
+- distinct parse_validation and effective_config_validation telemetry, with the latter set only after live llama context read-back.
+
+The C++ shared-config suite reports 95 checks, including the owner's actual app-args.txt fixture, CRLF handling, aliases/duplicates/conflicts, model-path pinning, MoE option conflicts, actual CLI merge, size-boundary and read-error cases.
+
+### 44.2 Host test results and remaining failures
+
+- Safety-only CTest with WP0_SAFETY_TEST_ONLY=ON: **3/3 passed**. The three targets are harness safety, selector (136 checks), and shared-config (95 checks).
+- Complete Python host suite: **50/52 passed**, exit code 1.
+- The source-contract test affected by moving the parser into wp0_shared_config.hpp was correctly changed to inspect both wp0_harness.cpp and the shared header.
+- Two failures remain in the separate, unchanged test_wp0_env_oneshot.py: one expects the old one-argument load_env_file expression, and one expects an older require_exclusive_logs expression. These are open source-contract mismatches; inspect the actual source semantics before changing code or expectations. Do not weaken either test or insert dummy strings.
+
+The test-contract correction is semantically one assertion expanded to two lines. The prior file was CRLF and the result is LF, which makes the raw diff look much larger than the semantic edit. The reported whitespace checks pass; retain LF.
+
+**Test boundary:** CTest used WP0_SAFETY_TEST_ONLY=ON. It did not compile the actual production wp0_harness.cpp translation unit against llama.cpp. No production harness compile/link or PS5 build is claimed.
+
+### 44.3 Source identity and preservation limits
+
+The latest ISO preservation packet reports root HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e, llama.cpp HEAD d2bceda3de6d61429b885f4f012bc983c6dcfd50, and the existing llama.cpp dirty diff SHA-256 ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f unchanged. It also reports the protected ORIG harness and CMake hashes unchanged. The detailed file hashes and evidence limitations are recorded in the linked audit.
+
+These are owner/Gemini-reported local worktree preservation facts; ChatGPT independently inspected published source/test copies and selected hashes but did not directly inspect the WSL worktrees. No ISO commit/push, PS5 build, SDK mutation, patch replay, signing, packaging, transfer, installation, launch or console environment edit was reported for the implementation packets.
+
+### 44.4 Runtime interpretation
+
+The prior M4=4,096 PS5 run remains a latency failure: combined clone + M4 prefill + first token was 23.7632–24.2975 seconds at effective n_ubatch=64. The shared-config host tests prove parser/helper behavior, not PS5 consumption of app-args.txt. Effective PS5 n_ubatch=128 has not been demonstrated. Retain the strict <15-second gate and all seq0/seq1, Kpool and memory-safety checks. The configuration matrix, lifecycle cycles, 16K output stress, representative RP workload, total GPU allocation stability and APR hardware activity remain open or unverified. Production Stateful integration remains unauthorized.
+
+### 44.5 Next gate — read-only ISO build preflight
+
+1. Inspect build-wp0-ps5.sh, WP0 CMake files, root/fleet/probe patch-stack manifests/helpers, current ISO llama.cpp status/diff and build-output/cleanup behavior. Produce a command-by-command write map.
+2. In particular, determine whether the build script applies/replays root, fleet and canonical wp0-probe-hooks patches, and whether doing so would mutate the existing dirty llama.cpp tree. Do not execute the script or any patch-application, replay, reset, submodule or cleanup command during this preflight.
+3. Identify a minimal safe production-harness compile/link procedure against the prepared ISO state. If that cannot be done without source/patch mutation, stop and report the separate decision required.
+4. Only after the read-only preflight is reviewed should a separate explicit authorization be requested for compile/link only. That scope must be ISO-only with a fresh output directory; no patch replay/edit, SDK mutation, signing, package creation, transfer, installation, launch, console configuration edit or PPSA99575 access.
+5. After any separately approved compile/link, audit full configure/compile/link logs, warnings, linker inputs, output hashes and before/after preservation. The two Python contract mismatches can be audited separately and must not be bundled into the build preflight.
+
+Preserve the protected original worktree, production title PPSA99575, isolated test title PPSA99576, the pinned llama.cpp HEAD/dirty diff, seq0 tensor/fingerprint/Kpool invariance, seq1 cleanup, the 0.75 GiB Direct Memory reserve, allocation/device-loss checks, the strict <15-second combined latency target, and unique run IDs/unused log paths for any later runtime capture.
+
+**Current next gate: READ-ONLY ISO build-script and patch-stack preflight only.** No PS5 compile/link, patch replay, signing, packaging, transfer, installation, launch, environment edit or production Stateful integration is authorized by this checkpoint.
