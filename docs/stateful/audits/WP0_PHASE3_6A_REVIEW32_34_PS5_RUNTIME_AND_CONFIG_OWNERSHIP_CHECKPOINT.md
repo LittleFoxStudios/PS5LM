@@ -40,8 +40,8 @@ Five files were uploaded and reported read back/registered:
 - `eboot.bin`: 66,502,047 bytes; SHA-256 `d379bb6b65aaeafe8a6ef91f57994eea9f0270ba4190b47e779f47fb60c092f3`.
 - `sce_module/libc.prx`: 1,284,674 bytes; SHA-256 `e6ff45d16adf687855cc3b33b0c8a4132b6504360b221e0a34c7e99fb3ba0036`.
 - `sce_sys/icon0.png`: 13,433 bytes; SHA-256 `5c9d1d8bd19b8c1aaf722313e6a1f119f4a3918bd1250db81d44b48b700c14f6`.
-- `sce_sys/param.json`: 908 bytes; SHA-256 `20aec9ddb bf640872a5b70098430d9ca03a9b602f55b4308aeec46fe3cee502c` (the exact value should be taken from the REVIEW_33 manifest before any future identity-sensitive operation).
-- `sce_sys/pic1.dds`: 8,294,548 bytes; SHA-256 `3c3ad6e69c1689a61aeff3833de-dd7395bed229710a06d0220e1c5b892535850` (the exact value should be taken from the REVIEW_33 manifest before any future identity-sensitive operation).
+- `sce_sys/param.json`: 908 bytes; SHA-256 `20AEC9DDBBF640872A5B70098430D9CA03A9B602F55B4308AEBC46FE3CEE502C`.
+- `sce_sys/pic1.dds`: 8,294,548 bytes; SHA-256 `3C3AD6E69C1689A61AEFF3833DEDD7395BED229710A06D0220E1C5B892535850`.
 
 The report states ShadowMount+ detected and mounted `/data/homebrew/PPSA99576`, created `/user/app/PPSA99576/mount.lnk`, and ShellCore `AppInstallAll` returned `0x00000000` with `[REG] Installed NEW!`. The title was reported installed.
 
