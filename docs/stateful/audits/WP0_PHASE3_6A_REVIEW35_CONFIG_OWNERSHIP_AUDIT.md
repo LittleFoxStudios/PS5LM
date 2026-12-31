@@ -18,7 +18,7 @@ The audit verifies the exact diagnostic source identity and leaves the proposed 
 Gemini reports the diagnostic worktree `/home/josh/src/PS5LM-wp0-r26-diag`:
 - Branch: `wp0/sequence-clone-harness`.
 - Root HEAD: `03eaf691c1012f8d4d99e8107eeef0db5ae8151e`.
-- Harness: 114,256 bytes, 2,319 lines, SHA-256 `25b51aeee765cca7fc0e221788a4e76b6b5d91aa3b3dee5`, exact REVIEW_27 match.
+- Harness: 114,256 bytes, 2,319 lines, SHA-256 `25b51aeee765cca7fc0e221788d18dbd85acbcb1788a4e76b6b5d91aa3b3dee5`, exact REVIEW_27 match.
 - Safety header: SHA-256 `cf7b39055c93e1af75f2e4fe1a65ceed095aca18a6a82736308090fc25cef2c3`.
 - Harness CMake: SHA-256 `34c120f88f5121cf7a454f85fe14f858c4b9656c1c9e1bf766cfbfd0fd26de8c`.
 - Selector test: SHA-256 `fecdfa3ea97016696e6ec8b09d1198262af033ebe52eb89ea1981dca6d961a09`.
@@ -53,7 +53,7 @@ The complete audited source tree has zero matches for `app-args.txt` / `app_args
 ## 4. Source/build provenance limits
 
 REVIEW_35 reports this chain for the diagnostic harness:
-- REVIEW_27 source SHA `25b51aeee765cca7fc0e221788a4e76b6b5d91aa3b3dee5`.
+- REVIEW_27 source SHA `25b51aeee765cca7fc0e221788d18dbd85acbcb1788a4e76b6b5d91aa3b3dee5`.
 - REVIEW_27/28 harness object SHA `75ec1376a0f57b03eef5d9bfb2b000db3fc089371eff3fda139932faeb2173bd`.
 - REVIEW_28 LLVM PIE SHA `eed6962f5591d832c74c5e228de993332c8a8858d93571b0b3293b0e66fc5317`.
 - REVIEW_31 PS5-format `eboot.elf` SHA `0f54ba9479aedb47b18e552a39f21b1576367a5a4664748e79ea0c40b02eceef`.
