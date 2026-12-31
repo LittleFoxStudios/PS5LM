@@ -1540,17 +1540,17 @@ The records show the Qwen4-35B-A3B-RP-Uncensored target loaded with effective co
 | Allocation failures / device loss / graph allocation delta | zero / zero / zero |
 | 8K stress / 16K stress | true / false |
 
-Latency is below the owner-approved strict 15-second target for this tested tuple. The sampled Direct Memory minimum is above the 0.75 GiB threshold, but the event states `mem_snapshot_semantics=point_in_time_not_intra_call_peak`; it is not a complete intra-call peak proof. Total GPU allocation stability remains `UNVERIFIED), as does APR hardware activity.
+Latency is below the owner-approved strict 15-second target for this tested tuple. The sampled Direct Memory minimum is above the 0.75 GiB threshold, but the event states `mem_snapshot_semantics=point_in_time_not_intra_call_peak`; it is not a complete intra-call peak proof. Total GPU allocation stability remains `UNVERIFIED`, as does APR hardware activity.
 
 ### Important selector limitation
 
 This run did **not** exercise the new environment selector path: the JSONL records `selector_source="default"`, `env_origin="none"`, with all three requested selector values at default. It proves the Phase 3.6A selector-capable binary starts and completes the default tuple, but does not yet prove that an env-file override is consumed and applied.
 
-The harness summary records one completed transaction, 15 remaining context/output/M4 tuples, no lifecycle cycles, `stress_16k_ok=false`, and `required_matrix_complete=false`. The overall verdict is correctly `SCOPED_PASS_MATRIX_INCOMPLETE), not a full WP0 pass.
+The harness summary records one completed transaction, 15 remaining context/output/M4 tuples, no lifecycle cycles, `stress_16k_ok=false`, and `required_matrix_complete=false`. The overall verdict is correctly `SCOPED_PASS_MATRIX_INCOMPLETE`, not a full WP0 pass.
 
 ### Next recommended gate — not yet authorized
 
-1. Run one selector-backed one-shot using a remaining valid tuple, preferably `PS5LM_WP0_CTX_TIER=65536`, `PS5LM_WP0_OUTPUT_TIER=8192`, `PS5LM_WP0_M4_LEN=4096`. The selector implementation requires all three values together, from one origin, with `PS5LM_WP0_SINGLE_TX=1); the tuple satisfies the guard `m4 + output + 256 < context`.
+1. Run one selector-backed one-shot using a remaining valid tuple, preferably `PS5LM_WP0_CTX_TIER=65536`, `PS5LM_WP0_OUTPUT_TIER=8192`, `PS5LM_WP0_M4_LEN=4096`. The selector implementation requires all three values together, from one origin, with `PS5LM_WP0_SINGLE_TX=1`; the tuple satisfies the guard `m4 + output + 256 < context`.
 2. Give that run a fresh unique run ID and two unused output paths. Verify `selector_source="env"`, `env_origin="env_file"`, exact selected tuple and a passing transaction before proceeding to the remaining matrix. Use one launch per tuple and preserve every prior log.
 3. Before lifecycle testing, reconcile the scope wording: current `STATUS.md` and the harness summary model 20 cycles at each context tier (40 total), while §4.6 of `WP0_CODEX_EXECUTION_BRIEF.md` describes 20 cycles at the largest passing workload. Do not expand or reduce the approved lifecycle target by inference.
 
