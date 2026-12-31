@@ -60,3 +60,13 @@ This log records approved project decisions. Proposals and unresolved questions 
 - **Reason:** Avoid SSD wear and do not make the design depend on a disk-backed snapshot path.
 - **Remaining candidates:** RAM-resident sequence cloning (A), only if sequence and Kpool isolation are proven; canonical rebuild from Konvo-owned data (C) as the recovery path.
 - **Qualification:** This decision does not disable unrelated existing prompt-cache functionality. It excludes the disk-backed snapshot/rollback architecture only.
+
+## D-0009 — WP0 consumes shared model-runtime settings from app-args.txt
+
+- **Status:** APPROVED DESIGN DIRECTION — IMPLEMENTATION NOT AUTHORIZED
+- **Date:** 2026-12-31
+- **Decision:** WP0 should consume a deliberately allowlisted set of shared model-runtime settings from `/data/PS5LM/app-args.txt`, so the official application and the WP0 feasibility harness use one user-maintained source for common model-runtime values.
+- **WP0-owned configuration:** Test context/output/M4 selectors, single-transaction mode, run ID and raw/JSONL log destinations remain in `/data/PS5LM/env.txt`. WP0 safety-owned invariants remain authoritative and cannot be overridden by `app-args.txt`: pinned model identity/hash, selector-selected context tier, `n_seq_max=2`, `n_rs_seq=0`, unified KV, and sequence-isolation/cleanup behavior.
+- **Required behavior:** Parse an explicit allowlist; do not blindly forward every server argument. Record the actual configuration path, file size and SHA-256; record requested and effective settings; verify effective values through llama.cpp read-back (including `llama_n_ubatch(ctx)`); reject malformed, duplicated, unsupported or contradictory values rather than silently falling back to compiled defaults. The exact allowlist and precedence rules require a source-reviewed proposal.
+- **Non-authorization:** This decision approves the architecture direction only. Source changes, tests, builds, signing, packaging, deployment, environment edits and console launches each remain separately gated.
+- **Reason:** The WP0 runtime evidence reports effective `n_ubatch=64` despite the owner's saved `app-args.txt` containing `-ub 128`. The reviewed WP0 harness reference has its own `n_ubatch=64` default and no `app-args.txt` reader, while its command-line parser supports `-ub`. The exact diagnostic worktree/build source must be independently audited before final root-cause attribution or implementation.
