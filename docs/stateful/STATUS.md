@@ -1,10 +1,10 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2026-12-31  
-**Current phase:** WP0 Phase 3.6A — selector-enabled target runtime has one independently audited default-tuple pass; the full configuration/lifecycle acceptance matrix remains incomplete
-**Current gate:** REVIEW_23 confirms the installed selector-capable PPSA99576 binary completed one default 65,536 / 8,192 / 1,024 transaction with fresh log paths, exit code 0 and no crash. Next recommended gate: one non-default env-file selector run using all three selector keys and fresh run-specific logs, then the remaining configuration tuples. No WP1/production integration is authorized. See §40 and [the REVIEW_23 audit](audits/WP0_PHASE3_6A_REVIEW23_SINGLE_TRANSACTION_RUNTIME_PASS.md).
+**Current phase:** WP0 Phase 3.6A — M4 prefill diagnostics and controlled test-artifact validation; the full configuration/lifecycle acceptance matrix remains incomplete  
+**Current gate:** REVIEW_24 proved the env-file selector path resolves 65,536 / 8,192 / 4,096 correctly and preserves generation/sequence-isolation/cleanup checks, but the transaction failed the strict latency gate at 23.8232 seconds. REVIEW_25 identified the measured M4 prefill path and recommended instrumentation without relaxing the 15-second requirement. REVIEW_26–REVIEW_31 produced and signed an isolated diagnostic fSELF artifact; it has NOT been transferred, installed or run on the PS5. The next PS5-side step requires separate owner authorization. No WP1/production integration is authorized. See §41 and [the REVIEW_31 checkpoint](audits/WP0_PHASE3_6A_REVIEW31_OFFLINE_FSELF_SIGNING_PASS.md).
 
-**Implementation status:** One fresh 65,536 / 8,192 / 1,024 runtime transaction is now independently audited PASS on the corrected Phase 3.5Q binary. The remaining 15 entries in the 16-case context/output/M4 matrix, 20 lifecycle cycles per context tier (40 total), total GPU allocation stability and APR hardware activity remain unverified. Production Stateful integration remains unauthorized.
+**Implementation status:** REVIEW_23 remains one independently audited latency-compliant runtime transaction at 65,536 / 8,192 / 1,024 (6.6685 seconds combined). REVIEW_24 completed the 65,536 / 8,192 / 4,096 transaction functionally but failed the strict combined-latency gate at 23.8232 seconds. The remaining 14 matrix tuples have not been validated; the 4,096-token tuple remains a failed acceptance case pending performance work. Lifecycle cycles, 16K output stress, total GPU allocation stability and APR hardware activity remain incomplete or unverified. REVIEW_31 establishes offline signed-artifact readiness only, not runtime readiness. Production Stateful integration remains unauthorized.
 
 ## 1. Verified Git baseline and scope
 
@@ -1555,3 +1555,80 @@ The harness summary records one completed transaction, 15 remaining context/outp
 3. Before lifecycle testing, reconcile the scope wording: current `STATUS.md` and the harness summary model 20 cycles at each context tier (40 total), while §4.6 of `WP0_CODEX_EXECUTION_BRIEF.md` describes 20 cycles at the largest passing workload. Do not expand or reduce the approved lifecycle target by inference.
 
 Still open: the remaining 15 configuration tuples (including the full 16K output capability test), repeated-lifecycle coverage, total GPU allocation stability, APR hardware activity and the scope clarification above. WP1 and production Stateful integration remain unauthorized. No source, binary, build, install, production-title or WP0 worktree mutation was performed by this documentation audit.
+
+## 41. WP0 Phase 3.6A — REVIEW_24–REVIEW_31 M4 prefill diagnostic and offline fSELF checkpoint (2026-12-31)
+
+This checkpoint reconciles the selector runtime result and the subsequent M4 diagnostic-artifact work from REVIEW_24 through REVIEW_31. It supersedes the older next-gate wording in §40. It does not close WP0 runtime acceptance.
+
+### 41.1 REVIEW_24 — environment selector path verified; latency gate failed
+
+Evidence: [REVIEW_24](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_24).
+
+The env-file selector was recognized with selector_source="env", env_origin="env_file" and single_tx=true. All three values resolved exactly: context 65,536; output 8,192; M4 4,096. The selected transaction generated all 8,192 requested tokens. The clone-equivalence, seq0 tensor/fingerprint/Kpool invariance, seq1 refresh/empty/cleanup and Direct Memory checks passed. There were no allocation failures, device losses or graph-allocation deltas.
+
+The transaction failed the strict combined latency requirement: M4 prefill 23.763772 seconds, clone 13.522 ms, first token 45.902 ms, combined 23.8232 seconds. The process exited cleanly with harness exit code 1 due to the latency gate, not a reported crash or SIGSYS. This is a functional/sequence-safety pass with a latency failure, not a passing WP0 tuple.
+
+### 41.2 REVIEW_25 — read-only M4 prefill performance audit
+
+Evidence: [REVIEW_25](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_25).
+
+The read-only audit recorded:
+- M4=1,024: 6.2889 seconds prefill; combined 6.6685 seconds.
+- M4=4,096: 23.7638 seconds prefill; combined 23.8232 seconds.
+- The measured M4 timer covers decode_tokens_for_seq(), llama_synchronize() and during-M4 memory snapshots; fixture generation, hashing and Kpool probes are outside the timer.
+- The synthetic fixture has only 96 unique token IDs, limiting representativeness for real Konvo RP.
+- The observed llama_moe_cache profile included router-ID wait and expert-file-read time. The audit inferred per-ubatch MoE-streamed prefill was the dominant cost; the precise split among GPU compute, router wait, file reads and Kpool work remained unverified.
+
+The recommendation was to retain the strict <15-second combined gate, add bounded diagnostic timing, and only then consider controlled performance experiments. No source edits, builds, tests, benchmarks, PS5 activity, env changes or Git mutations were reported for REVIEW_25.
+
+### 41.3 REVIEW_26–REVIEW_27 — isolated diagnostic instrumentation
+
+Evidence: [REVIEW_26](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_26) and [REVIEW_27](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_27).
+
+REVIEW_26 designed an opt-in harness instrumentation patch guarded by WP0_M4_DIAG_TIMING, applied only to the isolated copy at /home/josh/src/PS5LM-wp0-r26-diag. The original worktree remained protected. The audit corrected an important source assumption: llama_moe_cache::max_batch is 512; the harness's default n_ubatch=64 is a separate setting. The patch was intended to measure harness CPU preparation, decode-call wall time, synchronization, memory snapshot overhead and per-chunk timing. It did not add detailed internal GPU/MoE sub-stage instrumentation.
+
+REVIEW_27 refined the patch by reserving the chunk timing vector before the M4 timer. The isolated harness source hash became 25b51aeee765cca7fc0e221788d18dbd85acbcb1788a4e76b6b5d91aa3b3dee5. The original source hash remained b5a57e06684e1d52a830a1034c60d275a6f98c1e84e3991f75fb8874bc3435c0. A standalone diagnostic object compile was reported as successful; no executable run, host test, PS5 run or Git mutation was reported.
+
+### 41.4 REVIEW_28–REVIEW_29 — isolated instrumented ELF and linker-input audit
+
+Evidence: [REVIEW_28](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_28) and [REVIEW_29](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_29).
+
+REVIEW_28 reported an isolated preflight, compile and link pass: compile exit 0, link exit 0, five pre-existing warnings, ELF inspection and diagnostic-string checks PASS. The WP0_M4_DIAG_TIMING=1 macro was scoped to wp0_harness.cpp only. The resulting REVIEW_28 llvm-pie.elf was 144,993,896 bytes with SHA-256 eed6962f5591d832c74c5e228de993332c8a8858d93571b0b3293b0e66fc5317. It was not executed on the host; no CTest, PS5 transfer, signing or runtime test occurred.
+
+REVIEW_29 inventoried the expanded linker command and its inputs, including six reused llama.cpp static archives, generated heap/compatibility inputs, RADV/SDK libraries, shared libraries and linker/version scripts. It verified the REVIEW_28 ELF size/hash again and recorded preservation of the original WP0 worktree. No rebuild, relink, signing, execution, PS5 activity, environment change or Git mutation was reported.
+
+### 41.5 REVIEW_30 — historical archive source-attestation limitation
+
+Evidence: [REVIEW_30](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_30).
+
+The archive audit found CMake/Ninja metadata, 310 compile_commands entries, 594 Ninja log lines and records for all six llama.cpp archives within the same Ninja build invocation. Sampled archive member metadata and compiler comments were consistent with Ubuntu Clang 18.1.3. The diagnostic timing macro was not present in the llama.cpp compile commands.
+
+**UNVERIFIED — retained limitation:** the original build evidence directory did not retain a per-file source SHA-256 snapshot or Git diff snapshot from archive build time. The six reused llama.cpp archive inputs therefore lack cryptographic historical dirty-source attestation. Current source-tree equivalence and build timestamps do not repair that missing historical proof. This is accepted only as a controlled diagnostic limitation, not release-grade provenance. Do not rebuild archives merely to make this historical record appear stronger.
+
+### 41.6 REVIEW_31 — offline fSELF preparation and signing
+
+Evidence packet: [REVIEW_31](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_31). The packet contains the preparation report, preflight record, link output, signing output and self-inspection output. The report mirror was SHA-1 blob 1f7a1c8a67a8b514ad0d7b8a487851f386252974.
+
+**FACT — packet evidence:** the exact REVIEW_28 input ELF was reported as 144,993,896 bytes with SHA-256 eed6962f5591d832c74c5e228de993332c8a8858d93571b0b3293b0e66fc5317. The copied input matched. Original REVIEW_28 ELF, copied input and original WP0 worktree were reported intact.
+
+The reported signing utility was /home/josh/src/PS5LM-wp0-r26-diag/.deps/src/PS5_Vulkan/build/host/ps5-native-tool, size 212,816 bytes, SHA-256 cee4d715507ccc892b6db41692d923b42f23848ec76a259401c2fab04d4a82e4. No standalone semantic version string was supplied; the executable hash identifies the tool binary used.
+
+The two-step procedure completed with exit code 0 for each operation:
+1. ps5-native-tool link converted the LLVM PIE input into a PS5-format eboot.elf. Reported output: 67,081,816 bytes; SHA-256 0f54ba9479aedb47b18e552a39f21b1576367a5a4664748e79ea0c40b02eceef. This is PS5-format post-processing, not a prospero-lld relink.
+2. ps5-native-tool self --sign --magic 0x1D3D154F produced eboot.bin. Reported output: 66,502,047 bytes; SHA-256 d379bb6b65aaeafe8a6ef91f57994eea9f0270ba4190b47e779f47fb60c092f3.
+
+The recorded 16-byte header begins 4f 15 3d 1d, matching the requested magic. Read-only self --inspect returned container "signed, plaintext", 12 segments and integrity "valid"; its reported container digest was f950fc53f07e31a0e886d095486f9aa1826311dc1bc7025fed1aa2b900e8fe93.
+
+**Independent review boundary:** ChatGPT independently fetched all five published REVIEW_31 packet files and cross-checked the report against the preflight, link, sign and inspect outputs. The binary eboot.bin and intermediate eboot.elf were not included in the published REVIEW_31 packet, so their SHA-256 values are consistent report/log claims but were not independently recomputed from the binary bytes during this documentation review. The tool's inspect output does independently support the recorded signed/plaintext container and valid-integrity result as reported in the packet.
+
+**FACT — reported scope compliance:** no prospero-lld relink/recompile, host execution, PS5 connection/transfer/install/launch, env.txt edit, PPSA99575 touch, .pkg/.fpkg creation or Git commit/push was reported. No console runtime result is claimed.
+
+### 41.7 Current disposition and next gate
+
+**PASS — offline fSELF preparation/signing only.** REVIEW_31 establishes that the existing REVIEW_28 diagnostic ELF was converted to a PS5-format ELF and signed into an fSELF according to the published tool output and inspection record.
+
+It does NOT establish that the title installs, launches, loads the model, emits the new diagnostic event, meets the <15-second combined latency gate, or preserves sequence invariants at runtime. The REVIEW_30 archive build-time source-attestation limitation remains open.
+
+The next PS5-side step is a separate owner-authorization gate for transfer, installation and one controlled diagnostic run using only WP0 test title PPSA99576. Production title PPSA99575 remains prohibited. Keep the existing context/output/M4 tuple and runtime correctness gates unchanged; do not tune n_ubatch, relax latency, alter environment settings or begin matrix expansion as part of the first diagnostic run without separate review and approval. Preserve the established raw fSELF verification nuance for any later console read-back: the default ftpsrv SELF-aware RETR path can unwrap SELF, so a normal FTP download is not sufficient evidence of raw on-console fSELF byte identity.
+
+The full configuration matrix, repeated lifecycle tests, total GPU allocation stability, APR hardware activity, 16K output stress and production Stateful integration remain open or unauthorized.
