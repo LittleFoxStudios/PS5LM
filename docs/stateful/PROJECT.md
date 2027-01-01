@@ -1,7 +1,7 @@
 # PS5LM Stateful — Restart Project
 
 **Project status:** Architecture research / Phase 0 (Stateful protocol and production integration remain unapproved)  
-**Parallel WP0 feasibility track:** Phase 3.6A — the isolated WP0 diagnostic title PPSA99576 has completed a REVIEW_47 scoped hardware latency pass at 14.8604 s (context 65,536 / output 8,192 / M4 4,096; n_batch=256 / n_ubatch=256; configured cache 5,632 MiB). The 56-transaction validation matrix remains incomplete; 128K/16K coverage, actual allocation stability, intra-call Direct Memory reserve and APR Turbo activation are not yet established. Production Stateful integration remains unapproved.  
+**Parallel WP0 feasibility track:** Phase 3.6A — REVIEW_47 achieved a scoped 14.8604 s latency pass at 65,536 context / 8,192 output / M4 4,096 with ubatch=256 and cache budget 5,632 MiB. Current planning target: Qwen4 APR Turbo with 128K effective context per sequence, 2 internal sequences, M4 up to 8K and generated output up to 16K. Next proposed step is a read-only APR Turbo source/build provenance audit; the target profile is not yet validated. Full WP0 matrix, APR activation, memory/allocation proof and repeated-cycle validation remain incomplete. Production Stateful integration remains unapproved.  
 **Baseline:** PS5LM v0.13.0  
 **Development branch:** `stateful/v0.13.0-restart`
 
@@ -60,6 +60,7 @@ The baseline is identified by the Git commit and tree, not by a local directory 
 ## 5. Engineering rules
 
 - **READ-ONLY AUDIT FIRST. NO MUTATIONS UNTIL EXPLICITLY APPROVED.**
+- **Checkpoint documentation:** before any Git status/audit checkpoint, read [CHECKPOINT_UPDATE_RULES.md](CHECKPOINT_UPDATE_RULES.md) and synchronize STATUS introductory fields/history, PROJECT WP0 summary, audit README index/latest checkpoint, and DECISIONS as applicable.
 - Verify the actual GitHub branch, commit and changed files before relying on a checkpoint.
 - Cite source paths and line ranges for implementation claims wherever possible.
 - Label claims **FACT**, **INFERENCE**, **PROPOSAL**, or **UNVERIFIED**.
