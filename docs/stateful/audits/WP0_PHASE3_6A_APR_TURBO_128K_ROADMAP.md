@@ -1,7 +1,7 @@
 # WP0 Phase 3.6A — APR Turbo / 128K dual-sequence Qwen4 roadmap
 
 **Date:** 2027-01-01  
-**Status:** ROADMAP ACCEPTED AS THE CURRENT PLANNING DIRECTION — latest 128K / 16K output / 16K M4 PREAD diagnostic completed with normal-path functional/capacity/invariant checks PASS but overall strict-latency FAIL; Gate A NID/wait-recovery and Gate B PPR/FW13.60 feasibility work approved READ-ONLY and pending; no packaging, build, install or APR activation authorized
+**Status:** ROADMAP ACCEPTED AS THE CURRENT PLANNING DIRECTION — latest 128K / 16K output / 16K M4 PREAD diagnostic completed with normal-path functional/capacity/invariant checks PASS but overall strict-latency FAIL; Gate A follow-up found invalid ELF import extraction and unresolved APR wait recovery (OPEN / live APR NO-GO); Gate B local tools found but PPR/toolchain/firmware 13.60 install/storage evidence remains partial; follow-up remains READ-ONLY; no packaging, build, install or APR activation authorized
 **Target title:** PPSA99576 only  
 **Model:** Qwen4-35B-A3B-RP-Uncensored.i1-IQ2_XS.gguf  
 **Prior result:** REVIEW_47 scoped latency pass, 14.8604 s at context 65,536 / output 8,192 / M4 4,096, n_batch=256 / n_ubatch=256, configured MoE cache budget 5,632 MiB.
@@ -52,6 +52,8 @@ Potential runtime settings mentioned by the external reports include `LLAMA_PREA
 
 Gate A is therefore **PARTIAL PASS / NOT CLOSED**. No package, build, source/config change or APR activation is authorized. The detailed classification, local hashes and pre-execution probe are in [Gate A partial pass and 128K PREAD capacity probe](WP0_PHASE3_6A_GATE_A_PARTIAL_PASS_AND_128K_PREAD_CAPACITY_PROBE.md).
 
+**Read-only follow-up (2027-01-01): Gate A remains OPEN / NOT CLOSED.** The import extractor produced an empty CSV/JSON because it treated dynamic virtual addresses as raw file offsets; no valid import list, raw NIDs or SDK/FW13.60 export comparison was obtained. The nine reported source call targets are not decoded ELF imports. Four synchronous/unbounded APR wait sites were reported, two with unchecked return codes and no source-level timeout/cancel/abort/status-query recovery. Exact SDK/FW13.60 API semantics remain UNVERIFIED. Live APR activation remains NO-GO. See [Gate A/B read-only follow-up audit](WP0_PHASE3_6A_GATE_A_B_READONLY_FOLLOWUP_AUDIT.md).
+
 ### Gate A closure items
 
 1. Offline Sony NID import inspection and comparison with the matching SDK/firmware exports.
@@ -60,6 +62,8 @@ Gate A is therefore **PARTIAL PASS / NOT CLOSED**. No package, build, source/con
 ## 4. Gate B — PPR packaging and installation feasibility
 
 **READ-ONLY FEASIBILITY RESEARCH APPROVED 2027-01-01. No packer execution, package build, signing, install, transfer, launch or console mutation.**
+
+**Read-only follow-up (2027-01-01): PARTIAL, not a feasibility pass.** Local `tools/pprpack` files and `scripts/build-app.sh` are reported present, but exact PR #128 provenance and SDK/toolchain identity are not established. No `eboot-ppr.bin` or donor `.pkg` was found in the bounded worktree search; SDK environment variables were unset in that WSL shell, which does not prove global absence. The only supplied storage snapshot is for `/data/homebrew`; the filesystems backing `/data/PS5LM` and the actual PPR destination were not measured. Donor, PlayGo, firmware 13.60 install and rollback conditions remain open.
 
 1. Establish the exact model file set and SHA-256 from the owner-controlled source. The REVIEW_47 raw log identifies the current single GGUF as 22,822,007,232 bytes; confirm that the selected model still has this exact identity before packaging.
 2. Determine package size, storage headroom, PPR content layout, title metadata, `downloadDataSize` behavior and install requirements for this console's actual firmware and SDK.
@@ -120,8 +124,8 @@ Only after APR activation and matched baseline evidence:
 
 **COMPLETED — one bounded PREAD diagnostic run:** `wp0-128k-16k-m4-20270101T101222Z` on PPSA99576 completed the normal transaction path. It generated 16,384 forced tokens, occupied 131,008 / 131,072 unified-KV cells, verified seq0 invariance and seq1 cleanup, and reported zero allocation/device-loss/graph errors. Its overall result is FAIL on the strict clone + M4 prefill + first-token gate: 82.4973 s (M4 prefill 82.4267 s), against <15.0 s. The minimum sampled Direct Memory largest-free-block value was about 2.8965 GiB across 317 samples; this is not continuous reserve proof. Actual MoE allocation and total GPU allocation stability remain UNVERIFIED. Full WP0 matrix remains incomplete.
 
-The run confirms APR resolver failure for the loose /data GGUF and fallback to PREAD. The log reports 95,275.61 MiB read in 56,283.42 ms across 19,072 calls and 317,649 ranges. Do not attribute all of this time to the M4 phase until the local counter lifetime/scope is verified; the upstream cache counters are cumulative.
+The run confirms APR resolver failure for the loose /data GGUF and fallback to PREAD. The local follow-up reports the 95,275.61 MiB / 56,283.42 ms `stats_file` summary is cumulative for the cache object and is not an M4-only timing decomposition.
 
-**NEXT — APPROVED READ-ONLY:** (1) close Gate A's NID/import/export verification using REVIEW_45 eboot.elf and check APR wait-recovery options; (2) complete Gate B PPR packaging / firmware 13.60 feasibility research, including local pprpack/SDK provenance, PPR-specific eboot, donor ContentID/passcode, PlayGo/download metadata, actual console storage headroom, install/rollback path and a proposal-only /app0 allowlist diff. Use the dedicated post-run audit/handoff record.
+**NEXT — APPROVED READ-ONLY ONLY:** (1) repair/replace the invalid ELF import extraction with GhidraProspero or correctly mapped ELF parsing, then compare every raw NID against exact SDK and firmware 13.60 exports; (2) resolve APR wait liveness and safe failure ownership before reconsidering live APR; (3) verify local pprpack provenance against upstream PR #128, identify SDK/signing toolchain and PPR eboot path, and establish donor/PlayGo/install/rollback evidence; (4) measure the actual filesystems for `/data/PS5LM` and the PPR destination. The two-literal `/data` + `/app0` model-path allowlist remains proposal-only. See [Gate A/B read-only follow-up audit](WP0_PHASE3_6A_GATE_A_B_READONLY_FOLLOWUP_AUDIT.md).
 
 This approval does not authorize source/config changes, path allowlist implementation, PPR packer execution, build, signing, package creation, install, transfer, deployment, console launch/cleanup, another PREAD/APR run, or live APR activation. Any such step requires new, separately scoped owner approval. Product-profile M4 remains 8K; the completed 16K M4 run is engineering stress only.
