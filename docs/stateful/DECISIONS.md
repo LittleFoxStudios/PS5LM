@@ -63,7 +63,7 @@ This log records approved project decisions. Proposals and unresolved questions 
 
 ## D-0009 — WP0 consumes shared model-runtime settings from app-args.txt
 
-- **Status:** APPROVED DESIGN DIRECTION — IMPLEMENTED IN ISO; PRODUCTION COMPILE/LINK PENDING
+- **Status:** APPROVED DESIGN DIRECTION — IMPLEMENTED IN ISO; ISOLATED PRODUCTION-HARNESS COMPILE/LINK REPORTED PASS (REVIEW_43 PARTIAL AUDIT)
 - **Date:** 2026-12-31
 - **Decision:** WP0 should consume a deliberately allowlisted set of shared model-runtime settings from `/data/PS5LM/app-args.txt`, so the official application and the WP0 feasibility harness use one user-maintained source for common model-runtime values.
 - **WP0-owned configuration:** Test context/output/M4 selectors, single-transaction mode, run ID and raw/JSONL log destinations remain in `/data/PS5LM/env.txt`. WP0 safety-owned invariants remain authoritative and cannot be overridden by `app-args.txt`: pinned model identity/hash, selector-selected context tier, `n_seq_max=2`, `n_rs_seq=0`, unified KV, and sequence-isolation/cleanup behavior.
@@ -85,3 +85,8 @@ This log records approved project decisions. Proposals and unresolved questions 
 REVIEW_36–REVIEW_38 refined the actual-file option classification and report the bounded shared-config parser, production CLI merge helper, main-path integration and parse/effective validation telemetry implemented in the ISO diagnostic worktree. The host checkpoint reports safety-only CTest 3/3 PASS and Python host suite 50/52 PASS, with two existing source-contract mismatches still open. This implementation status supersedes the earlier REVIEW_35 note that implementation authorization had not been added.
 
 The owner separately authorized the isolated production-harness compile/link on 2027-01-01, ending only at the REVIEW_42 manifest's `llvm-pie.elf` endpoint. The link operation is authorized but its execution and result remain pending. This does not authorize signing, packaging, staging, transfer, installation, launch, SDK-checkout mutation, production-title access or Stateful production integration. See [the REVIEW_42 authorization checkpoint](audits/WP0_PHASE3_6A_REVIEW42_LINK_MANIFEST_AND_COMPILE_LINK_AUTHORIZATION.md).
+
+
+### D-0009 compile/link validation update — REVIEW_43 (2027-01-01)
+
+The owner supplied Gemini's REVIEW_43 report that the authorized isolated compile/link completed with Stage B–G exit code 0 and produced the expected unsigned ELF. The report's disposition is PARTIAL PASS because actual logs/artifact bytes have not been independently inspected by ChatGPT and SDK/ORIG/filesystem-wide write evidence remains limited. The `%lu` / `unsigned long long` compiler warning is a separate source-review item before later runtime validation. This does not approve signing, deployment, console launch or production Stateful integration. See [the REVIEW_43 post-build checkpoint](audits/WP0_PHASE3_6A_REVIEW43_OWNER_REPORTED_POST_BUILD_AUDIT.md).

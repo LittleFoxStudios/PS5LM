@@ -1725,10 +1725,53 @@ Do not run the all-in-one `build-wp0-ps5.sh`, patch helpers/replay, reset/clean 
 
 No signing, PS5-native linking, SELF/fSELF conversion, packaging, staging, transfer, console configuration change, installation or launch is authorized. Production title `PPSA99575` remains off-limits. Stop immediately after the specified ELF is written.
 
-### 45.3 Execution status and next gate
+### 45.3 Authorization-stage status — superseded by §46
 
-**Compile/link is AUTHORIZED but NOT YET EVIDENCED.** The ChatGPT GitHub connection cannot execute commands in the owner's WSL worktree, so no local build command was run in this session. This is an execution-capability boundary, not a build pass or build failure. A WSL-capable local executor must perform the approved operation and return complete logs, exit codes, tool versions, linker inputs, ELF size/hash, and before/after worktree, submodule, SDK and RADV-map identities for independent review.
+**Historical status at the time of the authorization checkpoint: compile/link was authorized but not yet evidenced.** Section §46 records the subsequent REVIEW_43 report. The ChatGPT GitHub connection cannot execute commands in the owner's WSL worktree, so no local build command was run in this session. This is an execution-capability boundary, not a build pass or build failure. A WSL-capable local executor must perform the approved operation and return complete logs, exit codes, tool versions, linker inputs, ELF size/hash, and before/after worktree, submodule, SDK and RADV-map identities for independent review.
 
 A successful link would not prove PS5 runtime consumption of `app-args.txt`, effective `n_ubatch=128`, the strict latency target, the configuration/lifecycle matrix, total GPU allocation stability, APR hardware activity or production Stateful integration. Those gates remain open, as do the two Python host-suite source-contract mismatches recorded in §44.2.
 
 See [the REVIEW_42 authorization checkpoint](audits/WP0_PHASE3_6A_REVIEW42_LINK_MANIFEST_AND_COMPILE_LINK_AUTHORIZATION.md).
+
+
+## 46. WP0 Phase 3.6A — REVIEW_43 read-only post-build evidence checkpoint (2027-01-01)
+
+The owner supplied Gemini's REVIEW_43 read-only post-build report (run timestamp 2027-01-01T02:54:13Z; reported audit exit 0). It reports that the authorized Stage B–G isolated compile/link completed and stopped after producing the unsigned `llvm-pie.elf`.
+
+### 46.1 Reported compile/link result
+
+Reported ELF:
+- Path: `/home/josh/src/PS5LM-wp0-r26-diag/build/review38-shared-cfg-link-only/artifacts/llvm-pie.elf`
+- Size: 145,036,400 bytes.
+- SHA-256: `d6113bc22a6face68ee74b2c829fa29cc6bdb26879f565013d27a7ddcd46dcdb`.
+- Format: ELF64 little-endian x86-64 PIE (`DYN`), dynamically linked, not stripped; 5 program headers and 34 section headers.
+- Sole reported artifact under `$OUT/artifacts/`; no signed/SELF artifact.
+
+Stages B–G are all reported exit 0. Stage C reports 183 compiler warning lines, Stage D reports five; Stages B, E, F and G report zero warning/error lines. Stage G reports zero linker errors, warnings or unresolved-symbol lines.
+
+### 46.2 Actual-link argument and archive results — reported local audit
+
+Gemini reports 179 arguments passed to `prospero-lld` (excluding the executable path), with category counts adding to 179. The reported list contains 83 `DEF_SYMBOLS`, 17 `WRAP_ARGS`, six llama/ggml archives, six object files, two version scripts, three generated stubs, the RADV whole-archive section, five SDK runtime archives and 32 SDK shared libraries. Gemini reports exact ordered comparisons to its local REVIEW_42 manifest and the authorized ELF output path.
+
+The guarded NUL-delimited archive list is reported to contain six regular, non-symlink `.a` files in C-locale order. Gemini reports that Stage G read it with `mapfile -d ''`, checked the count was six and logged `LLAMA_ARCHIVES_COUNT=6`. The report supplies SHA-256 values for all six archives and the archive-list file.
+
+ChatGPT independently re-fetched the published REVIEW_42 manifest and rechecked its 83 unique symbol definitions and 83 matching version-map entries, 17 wraps, 32 SDK shared libraries and final ELF path. However, the actual Stage G linker-argument file and local manifest bytes were not attached; direct independent comparison of the actual 179 arguments with the GitHub-published manifest remains pending.
+
+### 46.3 Warnings requiring follow-up
+
+The 183 Stage C warnings are reported as 180 SDK C `_Generic` qualified-association diagnostics and three ggml missing-field-initializer diagnostics. Stage D's five warnings include four deprecated llama.cpp API notices and one `-Wformat` mismatch: an `unsigned long long` argument is passed for `%lu` in `wp0_harness.cpp` (reported value line 1051, format line 1076).
+
+Do not dismiss the format warning solely because both integer types are 64-bit on LP64: the variadic format type does not match. Review and correct it in a separately authorized source change before later runtime validation. Do not modify the completed ELF or bundle speculative changes into this evidence checkpoint.
+
+### 46.4 Preservation and evidence limits
+
+Gemini reports the ISO HEAD/status, harness and shared-config source hashes, CMake and Python test hashes, llama.cpp HEAD/dirty-diff hash/seven untracked files, 64-entry patch-stamp hash, SDK_FORK HEAD/status, SDK revision marker and existing RADV map hash all match its Stage A baseline. The generated SDK heap archive reportedly matches its prior audited SHA-256; the generated RADV version map reportedly matches the existing map byte-for-byte. The output directory inventory supports containment under `$OUT`, but no kernel-level write trace was taken.
+
+The SDK checkout is not a Git repository in this environment; only its revision marker is reported, so full SDK checkout cleanliness is not established. REVIEW_43 intentionally did not re-read ORIG post-build, relying on the Stage G report for its pre/post identity. The official title `PPSA99575` was not accessed. No console state was inspected.
+
+### 46.5 Disposition and next gate
+
+**PARTIAL PASS — OWNER/GEMINI-REPORTED ISOLATED COMPILE/LINK SUCCESS.** The reported Stage G exit is 0 and the expected unsigned ELF was produced with the reported matching hash. This is not yet an independent ChatGPT raw-artifact audit: the ELF and actual log bytes have not been supplied in this conversation. See [the REVIEW_43 post-build checkpoint](audits/WP0_PHASE3_6A_REVIEW43_OWNER_REPORTED_POST_BUILD_AUDIT.md).
+
+The next evidence step is to supply the ELF and Stage B–G logs, actual linker arguments, archive list and `why-extract.txt` as attachments or in a REVIEW_43 packet, so hashes and arguments can be independently recomputed. The format warning must be reviewed separately before future runtime validation. Signing, packaging, staging, transfer, installation, launch and production Stateful integration remain unauthorized.
+
