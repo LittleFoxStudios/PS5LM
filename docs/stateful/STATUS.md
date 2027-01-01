@@ -1792,3 +1792,30 @@ The Stage C log contains 183 warnings (180 `-Wunreachable-code-generic-assoc`, t
 The output inventory supports build outputs under `$OUT`, but there is no kernel-level write trace. The SDK checkout lacks Git metadata, so full file-by-file cleanliness is unverified. See [the detailed ChatGPT GitHub log audit](audits/WP0_PHASE3_6A_REVIEW43_CHATGPT_GITHUB_LOG_AUDIT.md).
 
 **Next gate:** separately review and obtain authorization for the format-string correction before further runtime validation. No signing, SELF/fSELF conversion, packaging, staging, transfer, installation, launch or production Stateful integration is authorized.
+
+
+## 48. WP0 Phase 3.6A — next gate: read-only format-warning source audit (2027-01-01)
+
+Following §47, the next engineering action is a **read-only inspection** of the format diagnostic confirmed in the published REVIEW_43 Stage D log. The harness passes an `unsigned long long` expression (reported line 1051) to a `%lu` conversion (reported line 1076). Equal 64-bit widths on LP64 do not make the variadic types compatible; the warning must not be dismissed as harmless. It may affect the Direct Memory telemetry output.
+
+### 48.1 Authorized status
+
+**PROPOSED — READ-ONLY AUDIT ONLY.** No source correction, test mutation, test execution, rebuild or new link is authorized by this checkpoint. First verify the exact ISO harness SHA-256 against REVIEW_43 (`2a7ed27139209799e487cc09a876c6db41bc5960fa995bacdce17860615d84ed`); if it differs, stop and reconcile the source identity.
+
+Inspect the complete format call, expression types, typedefs/ABI, event field semantics, sentinel handling and consumers. Recommend the smallest type-correct portable fix (considering the actual project conventions and target compiler) and provide a proposed diff only. Preserve the field name, units, value semantics, sentinel-to-zero behavior and event ordering.
+
+See [the REVIEW_44 proposed read-only format-warning audit](audits/WP0_PHASE3_6A_REVIEW44_FORMAT_WARNING_READ_ONLY_NEXT_GATE.md).
+
+### 48.2 Subsequent gates — not authorized yet
+
+After reviewing the read-only findings, request separate owner approval before any ISO source edit, targeted test change/execution or fresh compile/link. If approved, use a new unique output directory; preserve the completed REVIEW_43 ELF and logs unchanged. Do not patch in place, reuse the previous output directory, replay patches or mutate the SDK checkout.
+
+Signing, SELF/fSELF conversion, packaging, staging, transfer, installation and launch remain separate future approval gates.
+
+### 48.3 Parallel items — keep independent
+
+The two Python host-suite failures (50/52) remain likely stale source-contract assertions in the existing `test_wp0_env_oneshot.py`; they are not failures of the new shared-config CTest (3/3). Inspect their actual semantics separately and do not bundle them into the format-warning work.
+
+After a corrected binary is built and separately approved for deployment/runtime, the remaining WP0 hardware acceptance gates still include config-file consumption and effective `n_ubatch=128`, the strict under-15-second combined latency target, sequence/Kpool/memory safety, the remaining configuration/lifecycle matrix, 16K output stress, representative RP workload, total GPU allocation stability and APR hardware activity. No threshold relaxation is allowed.
+
+**Current next action: read-only REVIEW_44 format-warning source audit.** The REVIEW_43 ELF remains an immutable, unsigned compile/link artifact.
