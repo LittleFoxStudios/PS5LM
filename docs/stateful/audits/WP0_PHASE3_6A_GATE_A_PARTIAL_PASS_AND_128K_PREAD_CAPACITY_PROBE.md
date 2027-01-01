@@ -103,7 +103,7 @@ The actual unique RUN_ID and filenames must be chosen only after inspecting exis
 
 Before/after env comparison must demonstrate that only the three selector keys, fresh RUN_ID and the two output paths changed. No other env value may change.
 
-### 3.3 Mandatory read-only preflight before execution approval
+### 3.3 Read-only preflight — completed (owner/Gemini-reported)
 
 The most important unresolved question is the harness's behavior when the strict <15 s latency threshold is exceeded. Do not infer it from the expected result or from the exit code alone.
 
@@ -119,6 +119,18 @@ The owner/Gemini read-only preflight must inspect the exact harness revision and
 8. The precise meaning of the unified-KV context assertion. n_ctx_seq >= 131,072 is a per-sequence limit/capacity readback, not proof that two independent 128K KV allocations coexist. Record actual simultaneous occupancy, shared-prefix behavior and seq0/seq1 live state.
 
 If the latency branch aborts before full generation or cleanup, this proposed run cannot provide both a full 16K output capacity result and the 16K M4 stress measurement under its current one-run design. Revise the test design and obtain a new explicit approval before any launch.
+
+**Preflight result (owner/Gemini-reported):** the exact 131072 / 16384 / 16384 selectors are accepted. The normal transaction order is seq0 baseline capture → seq1 clone → M4 append/prefill → full generation → seq1 removal/cleanup verification → seq0 post-cleanup invariants → telemetry capture → latency verdict. The strict 15-second expression is (clone_us + m4_prefill_us + first_token_us) < 15.0s; it is evaluated after the normal-path work and does not abort generation. The failure records latency_ge_15s and exit code 1.
+
+suppress_eog=true forces the generation loop to continue through EOG/EOS tokens; full output stress requires JSONL req_toks=16384 and gen_toks=16384, without generation/device-loss failure reason.
+
+Unified KV sets n_ctx_seq=n_ctx with two sequence identities. The reported occupancy is 98,240 shared prefix + 16,384 M4 + 16,384 generated tokens = 131,008 unique cells, leaving 64 nominal positions. It is not two independent 128K allocations.
+
+**Hard telemetry limit:** Direct Memory values are discrete samples, not continuous peaks. dm_min_including_prefill_bytes is only a sampled minimum; the binary cannot prove a continuous 0.75 GiB reserve. Actual MoE allocation and total GPU allocation stability remain hardcoded UNVERIFIED.
+
+**Failure-path limit:** device-loss and std::bad_alloc paths skip normal seq1 cleanup. These are failed/aborted cases and cannot be counted as successful cleanup outcomes. No watchdog is present in the harness; external PS5 OS/ShadowMount+ monitor behavior remains unknown.
+
+**Disposition:** GO TO SEPARATE RUN-APPROVAL REVIEW, NOT RUN APPROVAL. Any approval must explicitly accept the memory/allocation telemetry gaps and one-shot diagnostic nature. If 0.75 GiB continuous reserve proof is a mandatory precondition to attempting the run, this binary is insufficient and the run must not proceed.
 
 ### 3.4 Expected timing — owner estimate only
 
