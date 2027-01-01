@@ -1698,3 +1698,35 @@ The prior M4=4,096 PS5 run remains a latency failure: combined clone + M4 prefil
 Preserve the protected original worktree, production title PPSA99575, isolated test title PPSA99576, the pinned llama.cpp HEAD/dirty diff, seq0 tensor/fingerprint/Kpool invariance, seq1 cleanup, the 0.75 GiB Direct Memory reserve, allocation/device-loss checks, the strict <15-second combined latency target, and unique run IDs/unused log paths for any later runtime capture.
 
 **Current next gate: READ-ONLY ISO build-script and patch-stack preflight only.** No PS5 compile/link, patch replay, signing, packaging, transfer, installation, launch, environment edit or production Stateful integration is authorized by this checkpoint.
+
+## 45. WP0 Phase 3.6A — REVIEW_42 link manifest audit and compile/link authorization (2027-01-01)
+
+This section supersedes the **authorization state** in §44.5. The REVIEW_36–REVIEW_38 implementation and host checkpoint remain unchanged. The owner has now explicitly authorized the isolated compile/link operation after the REVIEW_42 manifest audit and the mandatory archive-discovery correction.
+
+The published [REVIEW_42 link manifest](https://github.com/LittleFoxStudios/GPT/blob/main/SCRATCH/TEST_REVIEW/REVIEW_42/REVIEW_42_LINK_MANIFEST.txt) was fetched directly from GitHub (blob `1f020ebb9e9d0272ce4c627a1a6d93350d0fa087`). The independent structural audit found 83 unique `DEF_SYMBOLS`, 83 matching version-map entries, zero missing/extra/duplicate entries, 17 wrap arguments, 32 SDK shared libraries, a complete final linker command and the requested ELF output argument. This validates manifest consistency only, not compilation or link compatibility.
+
+### 45.1 Mandatory execution-time correction
+
+Before the link stage, export `LC_ALL=C`; discover only regular `*.a` files with `/usr/bin/find "$OUT/cmake/llama" -type f -name '*.a' -print0`; sort NUL-delimited paths with `/usr/bin/sort -z` into `$OUT/logs/llama-archives.list0`; load with `mapfile -d ''`; and abort if the list is empty. This makes archive ordering deterministic and keeps the list inside the approved output directory.
+
+### 45.2 Authorization and endpoint
+
+**OWNER AUTHORIZATION RECEIVED — 2027-01-01.** The only authorized endpoint is:
+
+```text
+/home/josh/src/PS5LM-wp0-r26-diag/build/review38-shared-cfg-link-only/artifacts/llvm-pie.elf
+```
+
+The executor must recheck that the output directory is absent immediately before starting; if it exists, abort rather than reuse or clean it. Use the ISO diagnostic worktree only and keep all generated files, temporary files and logs under the fresh output directory.
+
+Do not run the all-in-one `build-wp0-ps5.sh`, patch helpers/replay, reset/clean commands or `radv-link.sh`. Do not modify source, submodule state, the SDK checkout or the existing RADV map. Any SDK heap preparation in the recipe must occur only in an extracted/generated copy under the approved output directory.
+
+No signing, PS5-native linking, SELF/fSELF conversion, packaging, staging, transfer, console configuration change, installation or launch is authorized. Production title `PPSA99575` remains off-limits. Stop immediately after the specified ELF is written.
+
+### 45.3 Execution status and next gate
+
+**Compile/link is AUTHORIZED but NOT YET EVIDENCED.** The ChatGPT GitHub connection cannot execute commands in the owner's WSL worktree, so no local build command was run in this session. This is an execution-capability boundary, not a build pass or build failure. A WSL-capable local executor must perform the approved operation and return complete logs, exit codes, tool versions, linker inputs, ELF size/hash, and before/after worktree, submodule, SDK and RADV-map identities for independent review.
+
+A successful link would not prove PS5 runtime consumption of `app-args.txt`, effective `n_ubatch=128`, the strict latency target, the configuration/lifecycle matrix, total GPU allocation stability, APR hardware activity or production Stateful integration. Those gates remain open, as do the two Python host-suite source-contract mismatches recorded in §44.2.
+
+See [the REVIEW_42 authorization checkpoint](audits/WP0_PHASE3_6A_REVIEW42_LINK_MANIFEST_AND_COMPILE_LINK_AUTHORIZATION.md).

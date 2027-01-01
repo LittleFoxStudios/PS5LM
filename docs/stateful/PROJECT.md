@@ -1,6 +1,7 @@
 # PS5LM Stateful — Restart Project
 
-**Project status:** Architecture research / Phase 0  
+**Project status:** Architecture research / Phase 0 (Stateful protocol and production integration remain unapproved)  
+**Parallel WP0 feasibility track:** Phase 3.6A — shared-configuration implementation complete; isolated production-harness compile/link authorized, execution evidence pending.  
 **Baseline:** PS5LM v0.13.0  
 **Development branch:** `stateful/v0.13.0-restart`
 
