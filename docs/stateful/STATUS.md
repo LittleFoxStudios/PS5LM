@@ -1687,7 +1687,9 @@ These are owner/Gemini-reported local worktree preservation facts; ChatGPT indep
 
 The prior M4=4,096 PS5 run remains a latency failure: combined clone + M4 prefill + first token was 23.7632–24.2975 seconds at effective n_ubatch=64. The shared-config host tests prove parser/helper behavior, not PS5 consumption of app-args.txt. Effective PS5 n_ubatch=128 has not been demonstrated. Retain the strict <15-second gate and all seq0/seq1, Kpool and memory-safety checks. The configuration matrix, lifecycle cycles, 16K output stress, representative RP workload, total GPU allocation stability and APR hardware activity remain open or unverified. Production Stateful integration remains unauthorized.
 
-### 44.5 Next gate — read-only ISO build preflight
+### 44.5 Previous gate — read-only ISO build preflight (superseded by §45)
+
+**Historical note:** The steps below record the gate as it stood when §44 was written. Section §45 records the subsequent owner authorization and is the current gate.
 
 1. Inspect build-wp0-ps5.sh, WP0 CMake files, root/fleet/probe patch-stack manifests/helpers, current ISO llama.cpp status/diff and build-output/cleanup behavior. Produce a command-by-command write map.
 2. In particular, determine whether the build script applies/replays root, fleet and canonical wp0-probe-hooks patches, and whether doing so would mutate the existing dirty llama.cpp tree. Do not execute the script or any patch-application, replay, reset, submodule or cleanup command during this preflight.

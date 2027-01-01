@@ -48,7 +48,7 @@ export LC_ALL=C
 
 mapfile -d '' -t LLAMA_ARCHIVES < "$OUT/logs/llama-archives.list0"
 
-(("${#LLAMA_ARCHIVES[@]}" > 0)) || {
+((${#LLAMA_ARCHIVES[@]} > 0)) || {
   echo "ERROR: no llama/ggml archives found" >&2
   exit 1
 }
