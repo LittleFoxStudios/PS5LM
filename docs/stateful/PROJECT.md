@@ -1,7 +1,7 @@
 # PS5LM Stateful — Restart Project
 
 **Project status:** Architecture research / Phase 0 (Stateful protocol and production integration remain unapproved)  
-**Parallel WP0 feasibility track:** Phase 3.6A — shared-configuration implementation complete; isolated production-harness compile/link authorized, execution evidence pending.  
+**Parallel WP0 feasibility track:** Phase 3.6A — the isolated WP0 diagnostic title PPSA99576 has completed a REVIEW_47 scoped hardware latency pass at 14.8604 s (context 65,536 / output 8,192 / M4 4,096; n_batch=256 / n_ubatch=256; configured cache 5,632 MiB). The 56-transaction validation matrix remains incomplete; 128K/16K coverage, actual allocation stability, intra-call Direct Memory reserve and APR Turbo activation are not yet established. Production Stateful integration remains unapproved.  
 **Baseline:** PS5LM v0.13.0  
 **Development branch:** `stateful/v0.13.0-restart`
 
