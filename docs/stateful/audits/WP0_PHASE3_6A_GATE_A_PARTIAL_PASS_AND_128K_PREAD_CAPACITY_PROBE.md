@@ -72,9 +72,9 @@ The upstream issue #164 reports that a different PS5 on firmware 13.00 resolved 
 
 The APR wait path is another independent issue. Draining pending DMA before releasing memory is good shutdown ordering; it does not make an unbounded blocking wait safe. Keep live APR activation NO-GO until NID/export mapping and an acceptable liveness/recovery design are reviewed.
 
-## 3. Controlled 128K × 16K output × 8K M4 PREAD probe
+## 3. Controlled 128K × 16K output × 16K M4 stress PREAD probe
 
-**Purpose:** A single, zero-rebuild capacity probe on the existing REVIEW_47 PPSA99576 executable. It is intended to evaluate the proposed 128K per-sequence context configuration, 16,384-token output envelope and 8,192-token M4 input on the existing PREAD path. It is not an APR benchmark and does not complete the 56-transaction WP0 matrix.
+**Purpose:** A single, zero-rebuild capacity probe on the existing REVIEW_47 PPSA99576 executable. It is intended to evaluate the proposed 128K per-sequence context configuration, 16,384-token output envelope and 16,384-token M4 engineering-stress input on the existing PREAD path. It is not an APR benchmark and does not complete the 56-transaction WP0 matrix.
 
 ### 3.1 Immutable baseline
 
@@ -93,7 +93,7 @@ The only planned file change for a later separately approved run is /data/PS5LM/
 ~~~~text
 PS5LM_WP0_CTX_TIER=131072
 PS5LM_WP0_OUTPUT_TIER=16384
-PS5LM_WP0_M4_LEN=8192
+PS5LM_WP0_M4_LEN=16384
 PS5LM_WP0_RUN_ID=<fresh unique ID selected after device-side collision check>
 PS5LM_WP0_LOG=/data/PS5LM/<fresh-unused-run-name>.log
 PS5LM_WP0_JSONL=/data/PS5LM/<fresh-unused-run-name>.jsonl
@@ -114,17 +114,23 @@ The owner/Gemini read-only preflight must inspect the exact harness revision and
 3. Whether a slow M4 only makes the final latency field fail, or aborts/cancels generation before the full requested output.
 4. Whether any timer, process watchdog or error monitor can kill the process before output completion.
 5. How output_tier is consumed and whether actual generated-token count is recorded separately from the configured maximum. A configured ceiling is not a successful full-output test.
-6. Whether 131,072 / 16,384 / 8,192 is accepted by the selectors and whether the model/runtime has enough output/context budget. Confirm context accounting includes the shared prefix, existing prompt, M4 and generated tokens.
+6. Whether 131,072 / 16,384 / 16,384 is accepted by the selectors and whether the model/runtime has enough output/context budget. Confirm context accounting includes the shared prefix, existing prompt, M4 and generated tokens.
 7. Whether memory telemetry continuously records peaks or only point samples at phase boundaries. If point-sampled, this zero-rebuild run cannot prove the 0.75 GiB intra-call Direct Memory reserve, no matter how large the sampled free block appears.
 8. The precise meaning of the unified-KV context assertion. n_ctx_seq >= 131,072 is a per-sequence limit/capacity readback, not proof that two independent 128K KV allocations coexist. Record actual simultaneous occupancy, shared-prefix behavior and seq0/seq1 live state.
 
-If the latency branch aborts before full generation or cleanup, this proposed run cannot provide both a full 16K output capacity result and the 8K M4 measurement under its current one-run design. Revise the test design and obtain a new explicit approval before any launch.
+If the latency branch aborts before full generation or cleanup, this proposed run cannot provide both a full 16K output capacity result and the 16K M4 stress measurement under its current one-run design. Revise the test design and obtain a new explicit approval before any launch.
 
 ### 3.4 Expected timing — owner estimate only
 
-The owner estimates an 8K M4 may take about 29–30 seconds, extrapolating from REVIEW_47's 4K M4 observation. This is an OWNER ESTIMATE, not a guaranteed linear scaling law or an acceptance threshold. Actual time must be measured.
+The 16K M4 stress run has no reliable timing estimate from REVIEW_47's 4K-M4 observation. Do not linearly extrapolate a duration. Record the actual measured time. The product-profile M4 cap remains 8K; this probe deliberately exercises the separate 16K engineering-stress point in the existing WP0 matrix.
 
-The existing strict <15.000 s gate must be reported separately. If the new profile exceeds it, record LATENCY FAIL while still recording functional/memory/sequence results only if the preflight proves the transaction continues. A latency failure is not a latency pass, and a latency failure is not automatically proof that the model cannot sustain the capacity profile.
+The existing strict <15.000 s gate must be reported separately, and its applicability to this new tuple must be classified rather than silently assumed to be a new acceptance threshold. If the harness emits its existing latency verdict and the new profile exceeds it, report that result exactly; functional/memory/sequence results are usable only if preflight proves the transaction continues. A latency failure is not a latency pass, and it is not automatically proof the model cannot sustain the capacity profile.
+
+### 3.4.1 Product profile versus engineering stress
+
+The product-profile M4 maximum in the accepted APR Turbo roadmap remains **8,192 tokens**. This pre-execution probe intentionally selects **16,384 M4 tokens** because the WP0 engineering matrix retains the 16K M4 stress point. The test must be reported as a 128K / 16K output / 16K M4 stress tuple, not as proof that the product's normal M4 setting is 16K. Its one transaction does not satisfy the other matrix cases or repeated lifecycle cycles.
+
+Do not claim a 29–30 second estimate for this 16K M4 case. The earlier estimate referred to 8K M4 and was itself unverified; no reliable duration is extrapolated from REVIEW_47's 4K case.
 
 ### 3.5 Required observations and separate verdicts
 
@@ -135,7 +141,7 @@ The existing strict <15.000 s gate must be reported separately. If the new profi
 | env.txt | Before/after SHA-256 and exact diff | Only the six planned values/paths change |
 | Effective context | n_ctx, n_ctx_seq, eff_n_ctx, eff_n_ctx_seq, n_seq_max, kv_unified | Record live values; must match intended per-sequence capacity |
 | Context occupancy | Shared-prefix and per-sequence live token occupancy across seq0/seq1 | Explain shared unified-KV capacity; don't equate per-seq ceiling with two full independent allocations |
-| M4/output | Actual M4 input count, generated-token count and completion marker | M4 8,192; output actual 16,384 required for full output-stress success |
+| M4/output | Actual M4 input count, generated-token count and completion marker | M4 16,384; output actual 16,384 required for full output-stress success |
 | Latency | M4 prefill, first-token, combined, cleanup and exit code | Strict <15s verdict reported independently |
 | PREAD/APR | Resolver result, APR submission/completion counters, PREAD calls/bytes | PREAD must be demonstrably active; APR DMA must not be claimed |
 | Memory | Phase/time-stamped DM/Vulkan/CPU observations and allocator counters | Distinguish sampled minima from continuous peak; 0.75GiB reserve PASS only with suitable peak instrumentation |

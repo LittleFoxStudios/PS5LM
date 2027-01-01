@@ -1,10 +1,10 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2027-01-01  
-**Current phase:** WP0 Phase 3.6A — REVIEW_47 scoped latency pass completed; Gate A local APR source/build audit completed with PARTIAL PASS; the 128K / 16K output / 8K M4 PREAD capacity probe is specified but not executed; the full WP0 matrix remains incomplete.  
-**Current gate:** Gate A confirms local 0041/0042 implementation presence and selected REVIEW_45/47 binary fingerprints, but complete source-to-binary feature parity is PARTIAL/UNVERIFIED. The final ELF declares the APR libraries and the native link command supplied the Ampr stub, but NID-level import binding and firmware 13.60 export compatibility remain UNKNOWN. APR wait calls have no timeout/cancellation/watchdog. The next proposed step is one zero-rebuild PREAD capacity probe on the exact REVIEW_47 PPSA99576 binary at ctx_tier=131072, output_tier=16384 and M4=8192; see the new pre-execution specification.  
+**Current phase:** WP0 Phase 3.6A — REVIEW_47 scoped latency pass completed; Gate A local APR source/build audit completed with PARTIAL PASS; the 128K / 16K output / 16K M4 stress PREAD capacity probe is specified but not executed; the full WP0 matrix remains incomplete.  
+**Current gate:** Gate A confirms local 0041/0042 implementation presence and selected REVIEW_45/47 binary fingerprints, but complete source-to-binary feature parity is PARTIAL/UNVERIFIED. The final ELF declares the APR libraries and the native link command supplied the Ampr stub, but NID-level import binding and firmware 13.60 export compatibility remain UNKNOWN. APR wait calls have no timeout/cancellation/watchdog. The next proposed step is one zero-rebuild PREAD capacity probe on the exact REVIEW_47 PPSA99576 binary at ctx_tier=131072, output_tier=16384 and M4=16384; see the new pre-execution specification.  
 **Current restrictions:** The capacity probe is a specification only and has NOT been run or authorized for execution by this documentation checkpoint. No env.txt/app-args change, source edit, build, signing, package, install, deployment or PS5 launch is authorized here. Keep PPSA99575 and /home/josh/src/PS5LM-wp0 protected; only the isolated diagnostic path remains in scope for any separately authorized owner-side work. Do not activate APR. Preserve the strict <15 s gate where already defined, the 0.75 GiB Direct Memory reserve, sequence/Kpool invariance and memory-safety requirements. Actual MoE allocation, total GPU allocation stability, intra-call Direct Memory peak and REVIEW_44 format-warning mapping remain open. Production Stateful integration remains unauthorized.  
-**Implementation status:** REVIEW_47 remains the immutable PREAD baseline: eboot.bin SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af; app-args remains -b 256 / -ub 256 / --moe-cache-mib 5632. Gate A classification: Local 0041/0042 implementation presence: PASS; selected binary fingerprints: PASS; complete source-to-binary feature parity: PARTIAL/UNVERIFIED. NID-level imports and firmware 13.60 compatibility are UNVERIFIED; APR wait recovery is OPEN; APR DMA was NOT ACTIVE in REVIEW_47. The proposed 128K profile, actual full 16K generation and product-envelope memory reserve are not yet validated. Phase 1 implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
+**Implementation status:** REVIEW_47 remains the immutable PREAD baseline: eboot.bin SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af; app-args remains -b 256 / -ub 256 / --moe-cache-mib 5632. Gate A classification: Local 0041/0042 implementation presence: PASS; selected binary fingerprints: PASS; complete source-to-binary feature parity: PARTIAL/UNVERIFIED. NID-level imports and firmware 13.60 compatibility are UNVERIFIED; APR wait recovery is OPEN; APR DMA was NOT ACTIVE in REVIEW_47. The proposed 128K profile, actual full 16K output generation, 16K M4 stress behavior and product-envelope memory reserve are not yet validated. Phase 1 implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
 
 ## 1. Verified Git baseline and scope
 
@@ -2066,7 +2066,7 @@ Important source hashes reported by Gemini: llama-model.cpp be9f38d8f12f871160ca
 
 ### 55.3 Controlled 128K × 16K × 8K M4 PREAD probe — pre-execution specification
 
-**Purpose:** Test the intended 128K per-sequence context configuration, 16,384-token output envelope and 8,192-token M4 input using the existing PREAD path. This is one bounded capacity probe, not the complete 56-transaction WP0 matrix and not an APR benchmark.
+**Purpose:** Test the intended 128K per-sequence context configuration, 16,384-token output envelope and 16,384-token M4 stress input using the existing PREAD path. This is one bounded capacity probe, not the complete 56-transaction WP0 matrix and not an APR benchmark.
 
 **Target identity and immutable inputs:**
 - Title: PPSA99576 only.
@@ -2080,7 +2080,7 @@ Important source hashes reported by Gemini: llama-model.cpp be9f38d8f12f871160ca
 ~~~~text
 PS5LM_WP0_CTX_TIER=131072
 PS5LM_WP0_OUTPUT_TIER=16384
-PS5LM_WP0_M4_LEN=8192
+PS5LM_WP0_M4_LEN=16384
 PS5LM_WP0_RUN_ID=<fresh unique ID, selected after checking existing runs>
 PS5LM_WP0_LOG=/data/PS5LM/<fresh-unused-run-name>.log
 PS5LM_WP0_JSONL=/data/PS5LM/<fresh-unused-run-name>.jsonl
@@ -2163,3 +2163,14 @@ Use the plain REVIEW_45 eboot.elf first (SHA-256 108e1bae10323cfcfe1070b074e4220
 - **Protected:** PPSA99575 and /home/josh/src/PS5LM-wp0 remain untouched.
 
 **Actions taken for this checkpoint:** GitHub documentation only. No local WSL files were accessed or changed by ChatGPT; no source/config file, build, binary, package, console or PS5 title was changed; no tests or hardware run were performed.
+## 56. WP0 Phase 3.6A — amend 128K PREAD capacity probe to 16K M4 stress (2027-01-01)
+
+**SPECIFICATION AMENDED — NOT EXECUTED; NO ENV CHANGE OR PS5 RUN AUTHORIZED.** The owner changed the proposed M4 input from 8,192 to 16,384 tokens. The probe tuple is now context 131,072 / generated-output ceiling 16,384 / M4 input 16,384, using the immutable REVIEW_47 PREAD binary and unchanged app-args (`-b 256`, `-ub 256`, `--moe-cache-mib 5632`).
+
+This deliberately exercises the existing 16K M4 engineering-stress point in the WP0 matrix. It does **not** change the separate product-profile M4 maximum of 8,192 tokens recorded in the APR Turbo roadmap. One transaction is not full matrix completion.
+
+The only proposed runtime file change remains `/data/PS5LM/env.txt`, with `PS5LM_WP0_M4_LEN=16384` plus fresh collision-checked RUN_ID/log/JSONL paths and context/output selectors 131072/16384. No value or path has been selected or applied.
+
+**Next action:** a read-only Gemini preflight of the exact diagnostic harness source. It must trace latency-threshold branches, output completion, early termination/watchdog paths, seq0 checks, seq1 cleanup and shutdown order; determine whether the latency failure can terminate a run before 16K output completion; and classify the memory telemetry as true intra-call peak tracking or point samples. It must also confirm selector acceptance and 128K unified-KV occupancy semantics. If full generation/cleanup cannot finish after the latency threshold is missed, report the combined one-run objective as infeasible and propose a separate design without editing code/config.
+
+The existing REVIEW_47 binary, app-args, env.txt, local source, protected ORIG worktree and both PS5 titles remain unchanged. The read-only audit is authorized as the next investigation; env modification and PS5 launch still require separate approval.
