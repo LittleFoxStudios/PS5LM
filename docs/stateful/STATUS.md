@@ -1,10 +1,11 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2027-01-01  
-**Current phase:** WP0 Phase 3.6A — REVIEW_43 isolated compile/link independently audited; REVIEW_45 fresh deployment and first PS5 hardware diagnostic completed; REVIEW_46 read-only M4/APR/MoE bottleneck audit is next  
-**Current gate:** REVIEW_45 proves that /data/PS5LM/app-args.txt was consumed and live llama read-back applied n_batch=256 / n_ubatch=128. The single 65,536-context / 8,192-output / 4,096-token-M4 transaction preserved seq0 and cleaned seq1, but failed the strict combined latency gate at 21.6732 s (required <15 s). M4 prefill accounted for 21.294183 s. Next: REVIEW_46 read-only audit of the exact ISO APR and MoE-cache source paths plus REVIEW_24/REVIEW_45 timing evidence. No source edits, tests, rebuilds, app-args/env changes, extra hardware runs or console actions are authorized by this checkpoint. Production Stateful integration remains unauthorized.
+**Current phase:** WP0 Phase 3.6A — REVIEW_45 fresh PS5 deployment/configuration test completed; REVIEW_46 Gemini read-only APR/MoE/timing audit completed (owner-supplied report); REVIEW_47 proposed one-variable ubatch=256 hardware test is next  
+**Current gate:** REVIEW_45 proved shared app-args consumption and live n_ubatch=128, but its 4,096-token M4 transaction failed the unchanged <15 s combined latency gate at 21.6732 s (M4 prefill 21.294183 s). REVIEW_46 reports the exact dirty ISO overlay has max_batch=512 and accepts ubatch=256 plus a 7,680 MiB cache budget without C++ edits; combined memory safety remains UNVERIFIED. APR failure is now strongly explained by the model residing under loose /data rather than PPR-installed content, based on a separate PS5LM hardware report; this is not yet a test on our console. Next proposed experiment: n_batch=256 / n_ubatch=256 while keeping cache budget at 5,632 MiB, changing one variable only. Requires separate explicit approval before app-args edit or PS5 rerun.  
+**Current restrictions:** REVIEW_46 was read-only per Gemini's report. No config changes, source edits, tests, build, deployment, or additional PS5 run have been authorized. Keep the <15 s target, 0.75 GiB Direct Memory reserve, sequence/Kpool invariance and memory-safety checks unchanged. REVIEW_44 format-warning audit remains open; Direct Memory telemetry acceptance remains qualified. Production Stateful integration and production title PPSA99575 remain unauthorized/out of scope.
 
-**Implementation status:** The shared app-args parser/merge implementation and REVIEW_43 isolated ELF remain the source/build baseline. REVIEW_45 reports a fresh signed executable derived from the REVIEW_43 ELF installed/launched as test title PPSA99576. Runtime configuration provenance and effective ubatch=128 are now demonstrated. The transaction passed sequence/Kpool/cleanup checks but not the latency gate. Direct Memory aggregate acceptance remains qualified by the unresolved format warning and point-in-time sampling semantics; total GPU allocation stability and APR use remain unverified. The local ISO llama.cpp submodule was dirty at REVIEW_45 preflight while its HEAD remained d2bceda3de6d61429b885f4f012bc983c6dcfd50; the exact dirty source used for the build must be audited, not inferred from upstream HEAD. The protected ORIG worktree and production title PPSA99575 remain out of scope.
+**Implementation status:** REVIEW_43 ELF remains the immutable source/build artifact used for REVIEW_45. REVIEW_45 reports fresh signing/install/launch for PPSA99576 and effective n_batch=256 / n_ubatch=128. REVIEW_46 owner-supplied source identities match the reported REVIEW_43/45 hashes, including dirty llama.cpp diff ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f. ChatGPT has not directly inspected the local WSL tree; local source hashes and audit conclusions are attributed to Gemini. APR packaged-file behavior has external supporting evidence but still needs a controlled test on our console. The raw REVIEW_45 llama log's "Vulkan0 MoE cache size = 5631.38 MiB" also needs source-semantic reconciliation against the JSONL moe_actual_alloc_bytes=UNVERIFIED field before using cache-budget subtraction as a physical allocation bound.
 
 ## 1. Verified Git baseline and scope
 
@@ -1935,4 +1936,77 @@ Return a read-only report with source identities/hashes; APR call path, API sema
 Stop after the report. Any app-args change or PS5 rerun—including testing ubatch 256/cache 7680—requires separate explicit owner approval. Any source edits, instrumentation, build or deployment each require separate authorization. Preserve REVIEW_43 and REVIEW_45 artifacts unchanged.
 
 Objective: understand APR root cause, identify the true M4 bottleneck, and rigorously assess the proposed config-only tuning before authorizing another hardware run.
+
+
+## 51. WP0 Phase 3.6A — REVIEW_46 Gemini read-only audit (owner-supplied findings, 2027-01-01)
+
+The owner supplied Gemini's REVIEW_46 report. The report states that no source/config/test/build/console/Git mutation occurred. ChatGPT records these as **owner/Gemini-reported** findings; it has not directly inspected the local WSL worktree or independently recomputed the local hashes.
+
+### 51.1 Source identity and dirty overlay
+
+Gemini reports ISO root HEAD `03eaf691c1012f8d4d99e8107eeef0db5ae8151e`, branch `wp0/sequence-clone-harness`, with the llama.cpp submodule modified and `ps5/wp0_harness/` untracked. Reported llama.cpp HEAD is `d2bceda3de6d61429b885f4f012bc983c6dcfd50`; dirty diff SHA-256 is `ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f`. The harness hash matches the REVIEW_43/45 preflight value. Gemini supplied hashes for the relevant harness/shared-config/context/MoE/mmap/hparams/model files; see the full report.
+
+The protected ORIG worktree was not inspected according to the owner-supplied report. This was not independently observable by ChatGPT.
+
+### 51.2 APR resolver
+
+Gemini reports the local dirty overlay calls `sceKernelAprResolveFilepathsToIds(&p, 1, &id, &bad)` with the normalized model path and no separate file-registration call immediately before resolution. The guard requires `rc == 0`, a non-invalid ID, and successful file-size equality. With REVIEW_45 values `rc=0xffffffff` and `id=0xffffffff`, `sceKernelAprGetFileSize` is short-circuited; `apr_sz=0` is not evidence that the file-size API itself returned zero. With no resolved files, the model loader does not allocate the APR command/bounce pools and uses the pread path. The build-time Ampr stub returns -1 as a link-time placeholder; whether runtime import resolution selects the intended system implementation is an implementation detail in the local report, not independently re-proven here.
+
+**Additional independent context found by ChatGPT:** open issue [cobanov/PS5LM #164](https://github.com/cobanov/PS5LM/issues/164), created 2026-12-12, reports hardware testing that loose `/data` files fail APR resolution (reported errno 25), while PPR-packaged and installed files under `/app0` or `/user/app/...` resolve. The issue reports 2/2 packaged model files resolving and a measured 5.1x prefill improvement on its own Qwen4 test setup. This strongly supports the hypothesis that REVIEW_45's loose `/data/PS5LM/models/...` path is ineligible for APR. It is separate hardware evidence on a different setup/model/package and does not prove the user's console result or guarantee the same performance gain. Firmware/package constraints in that issue should not be assumed applicable without checking our console firmware and packaging process.
+
+**Disposition:** APR path restriction is the leading explanation, not yet confirmed on our PS5 by a PPR-packaged model. Do not move/copy files or alter package layout without separate deployment authorization.
+
+### 51.3 Dirty-overlay batch limit and config parser
+
+Gemini reports local dirty-overlay `llama_moe_cache::max_batch=512` in `src/llama-moe-cache.h:42`, distinct from public pinned upstream HEAD's value 32. Local `check_stream()` rejects ubatch above the cap or a requested slot count exceeding allocated group slots. Context code clamps ubatch to min(n_batch, requested n_ubatch), then to max_batch, and invokes `check_stream()`.
+
+For Qwen4EXP, Gemini reports the requested slot count is capped by the expert dimension at the same value for ubatch 128 and 256. This supports source-level acceptance of ubatch 256 when n_batch is 256, subject to the actual cache slot capacity already satisfying the guard. The shared-config parser reportedly accepts non-zero uint32 batch/ubatch values and checked uint64 MiB cache budgets. Therefore the proposed settings are **config-accepted without C++ edits**, not yet proven safe or performance-positive on hardware.
+
+### 51.4 Memory/tuning assessment
+
+Gemini's arithmetic scenario:
+- REVIEW_45 configured MoE cache budget: 5,632 MiB.
+- Proposed budget: 7,680 MiB (additional 2,048 MiB / 2 GiB).
+- REVIEW_45 point-sampled largest-free Direct Memory block: 4,330,618,880 bytes (~4.03 GiB).
+- Estimated additional ubatch-256 compute/graph scratch over ubatch 128: approximately 128–145 MiB.
+- Nominal remainder after subtracting both: approximately 1.89 GiB, above the 0.75 GiB reserve floor by approximately 1.14 GiB.
+
+This is only a rough bound. It does not establish actual allocation, contiguous allocation success, intra-call peak, fragmentation or total GPU allocation stability. REVIEW_45 JSONL explicitly marks `moe_actual_alloc_bytes` and `total_gpu_alloc_stability` UNVERIFIED and memory sample semantics as point-in-time. The raw runtime log also states `Vulkan0 MoE cache size = 5631.38 MiB for 8910.00 MiB of host experts`; REVIEW_46 should reconcile whether this is actual reserved/allocated cache capacity, configured/usable capacity or another accounting quantity. Do not use the nominal subtraction as a PASS.
+
+**Assessment:** combined ubatch=256 / cache=7,680 MiB remains UNVERIFIED. Do not change both values in one experiment.
+
+### 51.5 Timing/profile analysis
+
+REVIEW_46 reports:
+- `m4_prefill_us` decreased from 23.763772 s at ubatch 64 (REVIEW_24) to 21.294183 s at ubatch 128 (REVIEW_45), approximately 10.4% faster.
+- Whole-run pread fell from 116,029.64 MiB in 57,852.63 ms to 77,126.19 MiB in 41,600 ms. This is not M4-only.
+- Selected in-M4 profile sample at ubatch 64: 8.2 ms in-copy, 6.7 ms expert-ID wait, 1.51 ms read.
+- Selected in-M4 profile sample at ubatch 128: 14.2 ms in-copy, 12.2 ms expert-ID wait, 2.07 ms read.
+- Selected sample windows have different cumulative copy counts; per-copy averages cannot be treated as complete M4 totals. The higher per-copy wait at ubatch 128 does not by itself demonstrate worse aggregate waiting when copy frequency is lower.
+
+The M4 aggregate timer surrounds `decode_tokens_for_seq(...)` plus `llama_synchronize(ctx)`. Gemini reports an optional `m4_diag_timing` source event exists behind `WP0_M4_DIAG_TIMING`, but the macro was not enabled in REVIEW_43/45. Activating that substage timer therefore requires a separate instrumented build; it cannot be turned on by the existing runtime args alone.
+
+### 51.6 Warning and remaining qualification
+
+Gemini notes the current source prints one Direct Memory field using `PRIu64`. This observation alone does not close the distinct REVIEW_43 Stage D compiler warning until the precise warning's value expression and format call are mapped to the full call. Keep REVIEW_44 open and do not declare the previously reported `%lu` / `unsigned long long` mismatch fixed without that reconciliation.
+
+**Disposition:** REVIEW_46 source/log audit is recorded as owner/Gemini-reported complete. APR path cause is strongly supported by separate upstream-project hardware evidence; ubatch 256 is source/config-accepted in the reported dirty overlay; memory safety of cache=7,680 remains UNVERIFIED; the <15 s M4 gate remains failed.
+
+
+## 52. WP0 Phase 3.6A — REVIEW_47 proposed next gate: one-variable ubatch=256 test
+
+**PROPOSED — NOT AUTHORIZED.** The narrowest next hardware experiment is one bounded transaction with:
+- context 65,536;
+- output 8,192;
+- M4 4,096;
+- n_batch=256;
+- n_ubatch=256;
+- MoE cache budget held at 5,632 MiB;
+- same model, synthetic fixture, selectors, invariants and <15 s combined gate.
+
+Change only ubatch from REVIEW_45. Do not raise the cache budget to 7,680 MiB in this run. This isolates the ubatch effect and avoids stacking a 2 GiB cache increase. Before the run, separately review the raw log's 5,631.38 MiB MoE cache-size line and establish what it measures. Capture the live effective ubatch, all memory snapshots, allocation/device-loss checks, seq0 tensor/fingerprint/Kpool invariance, seq1 cleanup, M4 timing and profile records.
+
+This requires explicit owner approval for the narrowly scoped app-args update and one PPSA99576 run. No approval is implied by this proposal. Do not edit configuration, run tests, rebuild, sign, deploy or operate the PS5 under this checkpoint.
+
+If the one-variable test still misses the <15 s target, consider a separately gated PPR-packaged model experiment to activate APR, based on the external PS5LM #164 report that loose /data paths do not resolve. That would require a new package/deployment plan and must be measured on this console; do not combine it with the ubatch test.
 
