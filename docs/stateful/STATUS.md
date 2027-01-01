@@ -2273,7 +2273,7 @@ The detailed Gemini handoff is [WP0 Phase 3.6A post-run result and Gate A/B read
 
 ### 59.2 PREAD counter correction
 
-The local source report identifies `stats_file` as a `llama_moe_cache.cpp` member at line 481, incremented at 1531–1535, 2210–2214 and 2237–2242, logged at 2319–2321 and copied into result fields at 2356–2359. No per-M4 reset was identified. The 19,072-call / 317,649-range / 95,275.61 MiB / 56,283.42 ms read summary must therefore be treated as a cumulative cache-object accumulator, not an M4-phase-only timer. The M4-prefill timer remains a separately measured 82.4267 s phase; the read accumulator does not apportion that duration into PREAD versus compute or synchronization.
+The local source report identifies `stats_file` as a `llama-moe-cache.cpp` member at line 481, incremented at 1531–1535, 2210–2214 and 2237–2242, logged at 2319–2321 and copied into result fields at 2356–2359. No per-M4 reset was identified. The 19,072-call / 317,649-range / 95,275.61 MiB / 56,283.42 ms read summary must therefore be treated as a cumulative cache-object accumulator, not an M4-phase-only timer. The M4-prefill timer remains a separately measured 82.4267 s phase; the read accumulator does not apportion that duration into PREAD versus compute or synchronization.
 
 ### 59.3 Gate A — ELF import/NID extraction failed; APR wait source audit found open risks
 
