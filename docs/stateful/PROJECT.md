@@ -1,7 +1,7 @@
 # PS5LM Stateful — Restart Project
 
 **Project status:** Architecture research / Phase 0 (Stateful protocol and production integration remain unapproved)  
-**Parallel WP0 feasibility track:** Phase 3.6A — REVIEW_47 achieved a scoped 14.8604 s latency pass at 65,536 context / 8,192 output / M4 4,096 with ubatch=256 and cache budget 5,632 MiB. Current planning target: Qwen4 APR Turbo with 128K effective context per sequence, 2 internal sequences, M4 up to 8K and generated output up to 16K. Next proposed step is a read-only APR Turbo source/build provenance audit; the target profile is not yet validated. Full WP0 matrix, APR activation, memory/allocation proof and repeated-cycle validation remain incomplete. Production Stateful integration remains unapproved.  
+**Parallel WP0 feasibility track:** Phase 3.6A — REVIEW_47 remains the scoped 14.8604 s PREAD pass at 65,536 context / 8,192 output / M4 4,096 with ubatch=256 and 5,632 MiB configured cache. Gate A local audit is now PARTIAL PASS: 0041/0042 implementation presence and selected binary fingerprints pass; exact source-to-binary parity remains partial/unverified, NID-level imports/firmware 13.60 compatibility remain unknown, and APR wait recovery is open. Next proposed work is a pre-execution specification for one zero-rebuild 128K / 16K output / 8K M4 PREAD capacity probe on the immutable REVIEW_47 PPSA99576 binary; it has not been run or authorized for launch. Full matrix, allocation/memory proof, APR activation and repeated-cycle validation remain incomplete. Production Stateful integration remains unapproved.
 **Baseline:** PS5LM v0.13.0  
 **Development branch:** `stateful/v0.13.0-restart`
 

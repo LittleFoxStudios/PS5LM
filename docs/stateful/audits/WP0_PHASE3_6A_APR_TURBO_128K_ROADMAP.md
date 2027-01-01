@@ -1,7 +1,7 @@
 # WP0 Phase 3.6A — APR Turbo / 128K dual-sequence Qwen4 roadmap
 
 **Date:** 2027-01-01  
-**Status:** ROADMAP ACCEPTED AS THE CURRENT PLANNING DIRECTION — EXECUTION NOT AUTHORIZED  
+**Status:** ROADMAP ACCEPTED AS THE CURRENT PLANNING DIRECTION — Gate A local audit completed PARTIAL PASS; next proposed work is the non-authorizing 128K PREAD capacity-probe specification; no run authorized  
 **Target title:** PPSA99576 only  
 **Model:** Qwen4-35B-A3B-RP-Uncensored.i1-IQ2_XS.gguf  
 **Prior result:** REVIEW_47 scoped latency pass, 14.8604 s at context 65,536 / output 8,192 / M4 4,096, n_batch=256 / n_ubatch=256, configured MoE cache budget 5,632 MiB.
@@ -38,20 +38,25 @@ These are external project reports. They do **not** prove that our REVIEW_43-der
 
 Potential runtime settings mentioned by the external reports include `LLAMA_PREAD_THREADS`, `LLAMA_STREAM_ROWS`, `LLAMA_STREAM_TOK_EMBD`, `GGML_VK_PRERECORD`, `LLAMA_COMPACT_KPOOL`, and `LLAMA_MOE_SPAN_GAP`. Treat these as audit candidates, not a preset to enable blindly. Determine which are present, supported, required and safe in our exact source/build before any configuration change.
 
-## 3. Gate A — read-only APR Turbo source/build provenance audit
+## 3. Gate A — read-only APR Turbo source/build provenance audit (completed PARTIAL PASS; closure items open)
 
-**Next proposed gate. No source edits, build, package, install or PS5 run.**
+**Owner/Gemini local read-only audit supplied 2027-01-01; ChatGPT reconciliation is remote/GitHub-only.** No WSL or console access is claimed.
 
-1. Retrieve and inspect the exact merged patch content and relevant documentation from external PRs #128 and #129; record their base commits, patch identities and scope.
-2. Compare the external 0040/0041/0042 changes against the actual REVIEW_43-derived source overlay, including the owner-reported dirty llama.cpp diff and exact local file identities. Do not infer inclusion from a similar function name or from the fact that the build starts.
-3. Reconcile source provenance with the REVIEW_43 ELF/build manifest and linked/imported APR symbols. Identify generated link stubs versus the intended runtime-resolved Ampr implementation, and establish whether the Turbo code paths are actually present in that binary.
-4. Trace the full path from model file resolution through APR command-buffer submission, wait/completion and destination memory. Verify that waits cannot block the main thread without a safe watchdog/recovery design.
-5. Identify the actual opt-in switches and defaults for the exact source revision. Audit the candidate environment knobs listed above, including interactions with existing MoE streaming, Kpool and memory settings.
-6. Confirm supported firmware/SDK/API assumptions for our console. External issue #164's `downloadDataSize` and packaging observations were made on firmware 13.00; do not assume those constraints or toolchain results apply unchanged to our firmware 13.60.
-7. Produce a read-only pass/fail/unknown report and a package/build go/no-go recommendation.
+- Local 0041/0042 implementation presence: PASS.
+- Selected REVIEW_45/47 binary fingerprints: PASS (APR resolver/fallback path and 0042-derived shadow-router configuration log; REVIEW_43 prerecord compile fingerprint).
+- Complete source-to-binary feature parity: PARTIAL/UNVERIFIED. The local llama.cpp tree is a substantial custom overlay and the patch stamp is absent; implementation presence and selected fingerprints do not prove complete parity.
+- Native link command supplied --stub libSceAmpr.so; final eboot.elf declares libSceAmpr.prx and libkernel.prx: PASS for dependency/link metadata.
+- NID-level import mapping and firmware 13.60 export compatibility: UNKNOWN. The nine APR imports must be enumerated and compared with the exact firmware/SDK export tables.
+- Shutdown drain ordering: PASS as a source-order finding. APR waits have no timeout/cancel/watchdog; wait-recovery remains OPEN before live APR activation.
+- APR DMA was NOT ACTIVE in REVIEW_47: resolver failed for the loose /data model and code fell back to PREAD.
 
-**Gate A exit:** evidence that the exact binary/source contains a compatible APR Turbo implementation, or a precisely scoped gap report explaining what would be required. No patch application is implied.
+Gate A is therefore **PARTIAL PASS / NOT CLOSED**. No package, build, source/config change or APR activation is authorized. The detailed classification, local hashes and pre-execution probe are in [Gate A partial pass and 128K PREAD capacity probe](WP0_PHASE3_6A_GATE_A_PARTIAL_PASS_AND_128K_PREAD_CAPACITY_PROBE.md).
 
+### Gate A closure items
+
+1. Offline Sony NID import inspection and comparison with the matching SDK/firmware exports.
+2. Explain whether the missing ps5lm-patches stamp is expected and preserve exact custom overlay provenance.
+3. Decide and document APR wait liveness/recovery requirements before live APR activation.
 ## 4. Gate B — PPR packaging and installation feasibility
 
 **Proposed design/preflight only until separately authorized.**
@@ -113,4 +118,6 @@ Only after APR activation and matched baseline evidence:
 
 ## 9. Current next action
 
-**PROPOSED:** Gate A, the read-only APR Turbo source/build provenance audit. This roadmap checkpoint records the target and ordering only. It does not authorize source changes, builds, configuration edits, packaging, installation, deployment, or another hardware run.
+**PROPOSED — pre-execution specification only:** conduct the read-only harness control-flow and memory-telemetry preflight for one zero-rebuild PREAD capacity probe on PPSA99576 using the immutable REVIEW_47 eboot.bin, unchanged app-args and proposed env selectors 131,072 context / 16,384 output / 8,192 M4. The run is not authorized by this roadmap or the current docs checkpoint. It must not proceed until the harness is proven to continue through full output, seq0 checks and seq1 cleanup when the strict <15 s latency threshold is missed, and until telemetry limitations are known.
+
+Gate B package and firmware-13.60 feasibility research may proceed read-only. NID-level import verification and APR wait-recovery remain Gate A closure items. No source patch, env/app-args edit, build, signing, packaging, installation, deployment or PS5 run is authorized by this roadmap.

@@ -1,11 +1,10 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2027-01-01  
-**Current phase:** WP0 Phase 3.6A — REVIEW_47 scoped latency pass completed; current planning direction is APR Turbo activation and 128K-per-sequence / two-sequence Qwen4 validation; full WP0 matrix remains incomplete  
-**Current gate:** REVIEW_47 achieved 14.8604 s combined at context 65,536 / output 8,192 / M4 4,096, n_batch=256 / n_ubatch=256, cache budget 5,632 MiB. The next proposed gate is a read-only audit of APR Turbo source/build provenance (external PRs #128/#129 versus the exact REVIEW_43-derived build), before package planning or any hardware action. Target profile: 128K effective context per sequence, 2 internal sequences, M4 up to 8K, output up to 16K, APR Turbo positively verified active.  
-**Current restrictions:** The APR Turbo / 128K roadmap is a planning record only. Gate A is proposed read-only work; no APR patch application, source/config edit, C++ build, packaging, installation, deployment or new PS5 run is authorized by this checkpoint. Keep PPSA99575 and /home/josh/src/PS5LM-wp0 protected. Preserve the strict <15 s gate where already defined, 0.75 GiB Direct Memory reserve, sequence/Kpool invariance and memory-safety requirements. Actual MoE allocation, total GPU allocation stability, intra-call Direct Memory peak, APR activation and REVIEW_44 format-warning mapping remain open. Production Stateful integration remains unauthorized.  
-
-**Implementation status:** REVIEW_47 used the immutable REVIEW_43-derived ELF and proved live n_batch=256 / n_ubatch=256, but APR resolution for the loose /data model path failed and the runtime fell back to pread. APR Turbo presence and activation in this exact binary are UNKNOWN pending Gate A; external PRs #128/#129 are references, not evidence of local patch inclusion. The target 128K-per-sequence / two-sequence / M4 8K / output 16K profile is not yet validated. The existing 5,631.38 MiB cache-size line remains an accounting observation, not actual-allocation proof. Phase 1 implementation remains unapproved.  
+**Current phase:** WP0 Phase 3.6A — REVIEW_47 scoped latency pass completed; Gate A local APR source/build audit completed with PARTIAL PASS; the 128K / 16K output / 8K M4 PREAD capacity probe is specified but not executed; the full WP0 matrix remains incomplete.  
+**Current gate:** Gate A confirms local 0041/0042 implementation presence and selected REVIEW_45/47 binary fingerprints, but complete source-to-binary feature parity is PARTIAL/UNVERIFIED. The final ELF declares the APR libraries and the native link command supplied the Ampr stub, but NID-level import binding and firmware 13.60 export compatibility remain UNKNOWN. APR wait calls have no timeout/cancellation/watchdog. The next proposed step is one zero-rebuild PREAD capacity probe on the exact REVIEW_47 PPSA99576 binary at ctx_tier=131072, output_tier=16384 and M4=8192; see the new pre-execution specification.  
+**Current restrictions:** The capacity probe is a specification only and has NOT been run or authorized for execution by this documentation checkpoint. No env.txt/app-args change, source edit, build, signing, package, install, deployment or PS5 launch is authorized here. Keep PPSA99575 and /home/josh/src/PS5LM-wp0 protected; only the isolated diagnostic path remains in scope for any separately authorized owner-side work. Do not activate APR. Preserve the strict <15 s gate where already defined, the 0.75 GiB Direct Memory reserve, sequence/Kpool invariance and memory-safety requirements. Actual MoE allocation, total GPU allocation stability, intra-call Direct Memory peak and REVIEW_44 format-warning mapping remain open. Production Stateful integration remains unauthorized.  
+**Implementation status:** REVIEW_47 remains the immutable PREAD baseline: eboot.bin SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af; app-args remains -b 256 / -ub 256 / --moe-cache-mib 5632. Gate A classification: Local 0041/0042 implementation presence: PASS; selected binary fingerprints: PASS; complete source-to-binary feature parity: PARTIAL/UNVERIFIED. NID-level imports and firmware 13.60 compatibility are UNVERIFIED; APR wait recovery is OPEN; APR DMA was NOT ACTIVE in REVIEW_47. The proposed 128K profile, actual full 16K generation and product-envelope memory reserve are not yet validated. Phase 1 implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
 
 ## 1. Verified Git baseline and scope
 
@@ -2036,3 +2035,131 @@ After Gate A, the proposed sequence is: (B) package/install feasibility design f
 The existing WP0 56-transaction matrix and 16K M4 engineering stress case remain intact. The product target of 8K maximum M4 does not silently remove the existing 16K M4 coverage. Keep the strict <15 s threshold where already defined; define/approve any new threshold for other profile combinations before testing. Actual MoE allocation, total GPU allocation stability, intra-call Direct Memory peak and the 0.75 GiB reserve remain mandatory.
 
 The complete roadmap is [WP0 APR Turbo / 128K dual-sequence Qwen4 roadmap](audits/WP0_PHASE3_6A_APR_TURBO_128K_ROADMAP.md). Future documentation checkpoints must follow [Checkpoint Update Rules](CHECKPOINT_UPDATE_RULES.md). Phase 1 Stateful implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL. No source changes, build, config edit, package, install, deployment or additional hardware run is authorized by this roadmap.
+
+## 55. WP0 Phase 3.6A — Gate A local audit PARTIAL PASS and 128K PREAD capacity-probe specification (2027-01-01)
+
+**GATE A LOCAL AUDIT: PARTIAL PASS. PROBE: SPECIFICATION ONLY — NOT EXECUTED OR AUTHORIZED FOR EXECUTION BY THIS CHECKPOINT.** The owner supplied Gemini’s read-only audit of /home/josh/src/PS5LM-wp0-r26-diag. ChatGPT reconciled it with the previously reviewed PR #128/#129 implementation, REVIEW_43 build evidence and REVIEW_45/47 runtime fingerprints. ChatGPT did not access WSL, the physical PS5 or raw local artifacts; local hashes, source line numbers and command outputs below remain owner/Gemini-reported unless separately identified as independently checked GitHub facts.
+
+### 55.1 Gate A classification
+
+- **Local 0041/0042 implementation presence: PASS.** The reported source contains the APR engine, resolver, DM pools, range-read APIs, Vulkan graph-prerecord hook, APR Turbo controls, MoE shadow-router hooks and Qwen4 embedding/PLE streaming paths.
+- **Selected binary fingerprints: PASS.** REVIEW_45/47 runtime logs show the 0041 resolver failure/fallback path and the 0042-derived shadow-router configuration message. REVIEW_43 build evidence includes the graph-prerecord-related compile warnings. These fingerprints prove selected code paths are represented in the deployed build; they do not prove every listed feature.
+- **Complete source-to-binary feature parity: PARTIAL/UNVERIFIED.** The diagnostic llama.cpp overlay is materially customized (owner-reported 83 tracked files changed; diff SHA-256 ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f), and the patch stamp is absent. Feature presence is not exact patch-set parity or proof every source feature was linked into the final executable.
+- **Native dependency/link metadata: PASS.** The reported native link command included --stub libSceAmpr.so, and the final eboot.elf declares libSceAmpr.prx and libkernel.prx with Sony dynamic metadata. This is not NID-level verification.
+- **NID-level import binding and firmware 13.60 export compatibility: UNKNOWN.** The reported GNU readelf output cannot decode the Sony import structures. The nine expected imports must be inspected with a PS5-aware parser and compared with the exact target firmware/SDK export identities.
+- **APR shutdown drain ordering: PASS as a source-order finding.** The reported shutdown path stops the copier and waits for pending prefetch banks before releasing command/sync/prefetch Direct Memory.
+- **APR wait recovery: OPEN / FAIL as a safety-feature check.** Wait calls are synchronous under a mutex and no timeout, cancellation or watchdog is implemented. Shutdown ordering does not establish liveness if a wait never completes.
+- **APR active in REVIEW_47: NO.** The resolver returned rc=0xffffffff / invalid ID and the engine fell back to PREAD before file-size checks and APR pool allocation.
+- **PPR path constraint: CONFIRMED for the current harness.** The reported kPinnedModelPath is pinned to /data/PS5LM/models/...; a different /app0 path is rejected unless a separately approved source change is made. This is not proof that a PPR package can install or APR can resolve on this firmware.
+
+### 55.2 Owner-reported local identities and artifacts
+
+| Item | Reported identity |
+|---|---|
+| ISO root | HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e; branch wp0/sequence-clone-harness |
+| llama.cpp | HEAD d2bceda3de6d61429b885f4f012bc983c6dcfd50; tracked diff SHA-256 ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f |
+| REVIEW_43 llvm-pie.elf | 145,036,400 bytes; SHA-256 d6113bc22a6face68ee74b2c829fa29cc6bdb26879f565013d27a7ddcd46dcdb |
+| REVIEW_45 eboot.elf | 67,116,792 bytes; SHA-256 108e1bae10323cfcfe1070b074e4220214710ef3c5d7d8e3878808f4bd593cc3 |
+| REVIEW_45 eboot.bin | 66,538,575 bytes; SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af |
+
+Important source hashes reported by Gemini: llama-model.cpp be9f38d8f12f871160ca0d64b22cecb9251fb8b7b0a80d2307637b93f9074db2; llama-moe-cache.cpp 36ff69c430a834aad310e472f2863512531a85fc5ee0d7931d195ab8ff5e0ee9; llama-context.cpp 096be6884ff18c78d9dc61c4a0ca52336e6ad92abca49bb408e83623e95cfc7a; ggml-backend-impl.h dfbd9e4c30d74d25b2211f1ff26aadd2907d3d2326626076b07323216006687e; ggml-backend.cpp d5f5a5e2eea6a2acf99001d9c29b01858e56864bd0eb74e6d40940dd7aed26e1; ggml-vulkan.cpp 3fefa4ef7ffbd23a73483d5febcc7fdfc270c5c18d34b117ca757335299015a1; qwen4exp.cpp 04e0102868197b3b7adc4cf62992b667e20d9051d2db0ba1242c486b265ec3f7. These are owner/Gemini-reported, not locally rehashed by ChatGPT.
+
+### 55.3 Controlled 128K × 16K × 8K M4 PREAD probe — pre-execution specification
+
+**Purpose:** Test the intended 128K per-sequence context configuration, 16,384-token output envelope and 8,192-token M4 input using the existing PREAD path. This is one bounded capacity probe, not the complete 56-transaction WP0 matrix and not an APR benchmark.
+
+**Target identity and immutable inputs:**
+- Title: PPSA99576 only.
+- Exact REVIEW_47 eboot.bin SHA-256: 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af. Verify this exact hash on the device before any later approved run; no rebuild, re-sign, repack or binary replacement.
+- Leave /data/PS5LM/app-args.txt byte-for-byte unchanged. The relevant reviewed settings remain -b 256, -ub 256 and --moe-cache-mib 5632; preserve every other existing argument as-is and record the full file SHA-256 before and after.
+- Keep the model at its current /data/PS5LM/models/... path. Do not edit kPinnedModelPath or move/package the model for this probe.
+- PREAD only: do not set APR/Turbo activation variables or modify any APR-related source/config. Preserve all other existing env.txt keys unless listed below.
+
+**Only planned file mutation for a later, separately approved run:** /data/PS5LM/env.txt. Planned selector/log changes:
+
+~~~~text
+PS5LM_WP0_CTX_TIER=131072
+PS5LM_WP0_OUTPUT_TIER=16384
+PS5LM_WP0_M4_LEN=8192
+PS5LM_WP0_RUN_ID=<fresh unique ID, selected after checking existing runs>
+PS5LM_WP0_LOG=/data/PS5LM/<fresh-unused-run-name>.log
+PS5LM_WP0_JSONL=/data/PS5LM/<fresh-unused-run-name>.jsonl
+~~~~
+
+Do not invent the RUN_ID or filenames in advance. On the console, first inventory existing run IDs and target paths; prove the chosen ID and both output paths are unused. Preserve PS5LM_WP0_SINGLE_TX=1 and all current non-selector environment values. The before/after env diff must show only the three selectors, fresh RUN_ID and two output destinations changed. No change is made now by this checkpoint.
+
+**Pre-run read-only gates (mandatory before seeking execution approval):**
+1. Trace wp0_harness.cpp control flow for output_tier=16384 and the 131072/8192 selector combination. Confirm it is accepted and that the run requests/records the full output count.
+2. Locate every strict <15,000 ms latency comparison, every early return/exit/abort path and the order of generation, output completion, seq0 verification, seq1 cleanup and latency-verdict evaluation. Prove whether a slow M4 can still complete the full 16,384-token generation and all invariants. Do not assume the latency verdict is evaluated after the transaction. If it aborts early, this specification must be revised before the test can serve both purposes.
+3. Verify the harness has no timer/error-monitor path that terminates the transaction or app before output completion when the latency threshold is crossed.
+4. Verify how output length is measured: configured ceiling versus actual generated_token_count. Define capacity success as actual completion at the requested 16,384 tokens with a completion event, not merely setting the limit. If natural EOS can stop early, report that as incomplete output stress rather than 16K success.
+5. Read the exact effective-config fields for context and sequences. Expected readback is n_ctx=131072, n_ctx_seq/effective per-sequence capacity at least 131072, n_seq_max=2 and unified KV=true. Preserve one transaction at a time. Since KV is unified/shared, n_ctx_seq is a per-sequence capacity ceiling, not proof two independent 128K allocations can coexist; record simultaneous live occupancy, shared prefix, seq0 and seq1 occupancy/copy semantics.
+6. Inspect current telemetry coverage. Determine whether memory metrics are continuous/peak-tracked or only point-sampled at phase boundaries. If only point samples exist, the run can provide sampled observations but cannot prove the 0.75 GiB intra-call Direct Memory reserve. Do not label point-sampled free bytes as peak headroom.
+
+**Expected timing classification:** The owner estimates M4=8192 may take about 29–30 seconds based on REVIEW_47's 4K-M4 run. This is an OWNER ESTIMATE, not a prediction or acceptance value; doubling M4 does not guarantee linear scaling. The existing strict <15 s gate should be recorded as its own metric/verdict. A latency failure does not by itself negate functional capacity, but it must not be relabeled a latency pass. Most importantly, the test may serve as a full-output capacity probe only if pre-run source tracing proves the harness continues after the latency threshold is exceeded.
+
+**Telemetry and acceptance axes:**
+- Configuration: actual binary hash, model identity/size/hash if already available, env and app-args SHA-256, effective n_ctx/n_ctx_seq/n_seq_max/kv_unified, n_batch/n_ubatch and cache budget.
+- Generation: actual input/prefill token count, M4 token count exactly 8192, actual generated token count up to/at 16384, first-token time, M4 prefill time, total combined time, completion marker and return/exit code.
+- PREAD proof: resolver/fallback log, PREAD call/byte counters nonzero, and no successful APR file resolution or APR DMA submissions. A zero resolved-file count means APR is inactive; do not describe the run as APR.
+- Memory: capture every existing Direct Memory free/largest-block observation with phase/timestamp, Vulkan free/total, CPU free and allocator counters. Report observed minimum separately from an actual measured intra-call peak. Record actual MoE/Kpool allocation only if the runtime exposes a real allocation counter; 5,632 MiB configured budget is not an allocation measurement.
+- Sequence safety: seq0 committed-state hash/fingerprint/tensor/Kpool observations before and after; seq1 identity, clone/refresh/temporary append, empty/reset and cleanup; no seq0 mutation; no seq1 residual state or allocation leak.
+- Runtime safety: zero allocation failures, device loss, graph errors and invalid effective config; successful generation completion and successful cleanup/shutdown.
+- Classification: separate latency gate, functional output completion, context/sequence capacity, memory reserve, Kpool invariance, cleanup and telemetry completeness. Overall result must remain scoped and matrix-incomplete.
+
+**Stop / fail conditions:** wrong binary hash; any app-args change; model identity mismatch; selector parse/readback mismatch; duplicate RUN_ID or output path; unexpected env change; unexpected APR activation; context allocation failure; allocation/device-loss/graph error; seq0 fingerprint/Kpool invariant failure; seq1 not cleared; output ends before the required token count; or inability to prove the harness will continue after latency-gate failure. A measured Direct Memory reserve breach below 0.75 GiB is a safety failure. If telemetry is only point sampled, classify peak reserve UNVERIFIED, not PASS.
+
+**Post-run evidence package (only after a later explicit run approval):**
+- Exact eboot.bin hash; app-args before/after hashes and byte comparison; env before/after hashes and exact diff.
+- Fresh RUN_ID; raw .log and .jsonl; title/process/ShadowMount+ lifecycle evidence; actual process exit code and start/finish markers.
+- Full JSONL summary, per-transaction record, generation token count/completion, latency components, context/sequence effective config, PREAD/APR counters, all available memory telemetry and seq0/seq1 invariant records.
+- Recompute artifact hashes; preserve raw evidence unchanged; no retries or extra cycles under the single-run authorization.
+
+**Execution status:** NOT RUN. The env file has not been changed. app-args and the REVIEW_47 binary have not been modified. This document is not approval to edit env.txt or launch PPSA99576.
+
+### 55.4 Gate B — read-only PPR packaging and firmware 13.60 feasibility
+
+**Status: READ-ONLY RESEARCH / FEASIBILITY ONLY. No package build, signing, install, transfer, launch or console mutation.**
+
+**External APR/PPR design reference:** PR #128 (merged as cc114dfad4bb31ce7b8f8cc5f7e5ef856b558bbb) adds 0040/0041 APR streaming/prefetch and tools/pprpack; its pprpack README describes staging the PPR eboot plus title assets and model files, then mounting model data under /app0. Its build script has a distinct eboot-ppr.bin output. PR #129 (merged as 4b9821be298791e3f1aa73cccc2f6e62080f0fef) adds 0042 Turbo. These are upstream design references, not proof of local availability or FW13.60 compatibility.
+
+**External issue #164 is not our firmware test.** The report describes firmware 13.00 / kstuff-ng 1.04, a different Qwen4 quantization/model package and an installed PPR path. It says /data did not resolve, PPR-installed /app0 paths did, and APR resolved 2/2 files in that setup. It reports downloadDataSize >=256 MiB and LibUltraPkg v3.0.0 behavior on firmware 13.00. Do not carry those values or success claims forward to firmware 13.60 without version-specific evidence.
+
+**Public firmware 13.60 information is mixed and concerns different package/mount paths.** PS5Upload's current FAQ says fake PS5 packages can install/play on 11.61–13.60 with the latest kstuff supporting fake packages; Ferry's current firmware table separately lists PS5 fPKG as unconfirmed/unsupported on 13.00–13.60. Other community documentation treats PFS images and AMPR asset packs as separate experimental formats. These sources do not establish that the upstream pprpack PPR workflow, its eboot-ppr.bin, and the model-as-PPR-content path work on this specific 13.60 console. Do not equate PS5 fPKG, PPR PKG, PFS/FFPFS/FFPFSC images or AMPR Emu asset packs.
+
+**Read-only Gate B checks:**
+1. Confirm the exact console firmware/build, loaded kstuff version/variant, ShadowMount+ version and supported install/mount route from existing state/logs. Do not load/update payloads as part of this research.
+2. Inspect the exact upstream pprpack version/source and local equivalent. The upstream Python packer imports pkgfmt and documents a donor .pkg with the same ContentID/passcode for static key material. Identify the actual donor source, license/authority, tool versions, environment paths and whether the local toolchain can satisfy those inputs without running the packer.
+3. Confirm whether the current REVIEW_47 title tree contains the correct PPR-specific executable (eboot-ppr.bin) or only the standard fSELF eboot.bin. No assumption that the existing signed REVIEW_47 eboot.bin can be substituted.
+4. Inventory title metadata, ContentID, passcode/key dependencies, PlayGo/download metadata, package format, file ordering, alignment, model path and exact expected PPR mount point. Treat downloadDataSize >=256 MiB as a FW13.00 issue report until verified for FW13.60.
+5. Confirm storage headroom on PC and console for the 22,822,007,232-byte GGUF, package/staging copy, PlayGo/install staging, installed title image and rollback copy. Estimate from actual free-space outputs; do not infer from nominal disk size.
+6. Define a complete package manifest before approval: eboot/metadata/assets/model filename and byte size, SHA-256 per file, package hash, title ID PPSA99576, and expected installed path. Read-back hash the installed model before any APR activation proof.
+7. Confirm installation is actually complete using filesystem/readback evidence, not the installer task's dispatch/completion message. Keep PPSA99575 unused; only PPSA99576 may bind the server port during any future separately approved run.
+8. Review failure handling, package removal/rollback, storage cleanup and recovery of the existing PREAD title. No cleanup or mutation is authorized during this research.
+9. Compare the local PS5 SDK and native toolchain with the exact eboot-ppr.bin generation/signing requirements. Keep PR128's LibUltraPkg v3.0.0 and its PPR generator distinct until source/build provenance proves they are the same or compatible tools.
+
+**Gate B exit:** a version-specific, owner-reviewed package/install feasibility report for firmware 13.60, exact PPR file layout, donor/tool dependencies, title metadata, storage plan and rollback. This does not authorize packaging or installation.
+
+### 55.5 Offline Sony NID verification plan
+
+Use the plain REVIEW_45 eboot.elf first (SHA-256 108e1bae10323cfcfe1070b074e4220214710ef3c5d7d8e3878808f4bd593cc3); do not rely on GNU readelf's empty dynsym/relocation view for Sony-specific imports.
+
+1. Install Ghidra 12.0+ and the GhidraProspero extension in an offline analysis environment. Its PS5 loader supports Prospero ELF/SELF ABI v2/v3, groups imports by library using DT_SCE_IMPORT_LIB_1, and has a NID Resolver that names imports from its nid_db.xml.
+2. Import eboot.elf using the Prospero ELF loader. Confirm the executable is parsed as PS5 Prospero ELF and inspect dynamic/import metadata, not only strings or NEEDED dependencies.
+3. Enumerate the expected nine APR imports and retain raw values: five sceAmpr* symbols from libSceAmpr.prx and four sceKernelApr* symbols from libkernel.prx. Capture library/module identifiers, raw NID, resolved function name (if database-known), import stub/PLT address and relocation/call references.
+4. If a NID is unresolved in nid_db.xml, retain its raw NID and library/module identifiers. Do not invent a name from nearby strings. Check whether the analyzer supports the exact tag and import format emitted by this ps5-native-tool version.
+5. Compare every raw NID against authoritative exports from the matching PS5 SDK and, where possible, firmware 13.60's actual libSceAmpr.prx/libkernel export tables. A NID database label only proves a database match, not firmware availability or runtime binding.
+6. Inspect the caller stubs/PLT and library import record to verify the call sites target import entries rather than a local -1 stub body. The `--stub` argument and NEEDED entry alone do not establish this.
+7. Save the Ghidra project/script output, plugin version and hash, eboot.elf SHA-256, import table export (CSV/JSON), unresolved NIDs and SDK/firmware comparison source hashes. No executable or binary is modified.
+
+**NID exit criteria:** all nine NIDs are decoded or transparently left raw; all nine map to the expected Sony library; each is present in the matching SDK/firmware export set; no call site resolves to a local failure stub. Until then, NID binding and runtime compatibility remain UNKNOWN.
+
+### 55.6 Next gates and authorization
+
+- **Gate A read-only local audit:** completed PARTIAL PASS; NID-level import verification and wait-recovery design remain open.
+- **128K PREAD capacity probe:** proposed and specified only. First complete the static harness control-flow / memory telemetry preflight. The actual one-run config edit and PS5 launch require separate explicit owner approval.
+- **Gate B PPR / firmware 13.60 research:** read-only GO; no packer execution, build, signing, package creation, install or transfer.
+- **APR activation / Gate C:** NO-GO until NID/export compatibility and a safe wait/recovery design are established, and until a separate package/install/run approval is granted.
+- **Protected:** PPSA99575 and /home/josh/src/PS5LM-wp0 remain untouched.
+
+**Actions taken for this checkpoint:** GitHub documentation only. No local WSL files were accessed or changed by ChatGPT; no source/config file, build, binary, package, console or PS5 title was changed; no tests or hardware run were performed.
