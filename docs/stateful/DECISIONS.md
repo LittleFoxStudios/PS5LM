@@ -102,3 +102,12 @@ A real `%lu` / `unsigned long long` format mismatch remains in the harness telem
 ### D-0009 next validation gate — REVIEW_44 proposed scope (2027-01-01)
 
 Following the REVIEW_43 ChatGPT GitHub log audit, the next action is read-only analysis of the `%lu` / `unsigned long long` mismatch in the WP0 harness and its Direct Memory telemetry semantics. No source edit, test execution, rebuild or deployment is authorized by this checkpoint. A minimal correction, targeted regression test, and fresh compile/link require separate explicit owner approval and a new output directory; the completed REVIEW_43 ELF remains immutable. See [the REVIEW_44 proposed read-only audit](audits/WP0_PHASE3_6A_REVIEW44_FORMAT_WARNING_READ_ONLY_NEXT_GATE.md).
+
+ 
+### D-0009 runtime verification update — REVIEW_45 (2027-01-01)
+
+REVIEW_45 is the first hardware evidence that WP0 reads the shared /data/PS5LM/app-args.txt file and applies its values to the live llama context. The run reports parse validation PASS and effective n_batch=256 / n_ubatch=128 read-back PASS, with a 5,632 MiB configured MoE cache budget. One 65,536 / 8,192 / 4,096-M4 transaction passes seq0 preservation, seq1 cleanup and zero allocation-failure checks, but fails the unchanged <15 s combined latency gate at 21.6732 s (M4 prefill 21.294183 s). No threshold relaxation is accepted.
+
+The REVIEW_45 log reports PS5 APR unavailable for the 22.82 GB model at /data/PS5LM/models/..., falling back to pread. Actual cache allocation, total GPU allocation stability and final Direct Memory peak semantics remain unverified. REVIEW_46 is a read-only audit of APR initialization/path requirements, the exact dirty ISO check_stream()/max_batch logic, the proposed n_ubatch=256 + --moe-cache-mib=7680 feasibility and the REVIEW_24/REVIEW_45 MoE/timing evidence. No config edit or rerun is authorized.
+
+Important source-provenance caveat: public pinned upstream llama.cpp commit d2bceda3... shows max_batch=32 in src/llama-moe-cache.cpp; this is not necessarily the dirty ISO overlay used to produce REVIEW_43. The exact local source and diff must be verified before relying on the previously cited value 512. The +2 GiB configured-budget arithmetic against REVIEW_45's ~4.03 GiB point sample is only a rough scenario, not proof that the larger budget/ubatch fits or preserves the 0.75 GiB reserve. See the REVIEW_45 runtime checkpoint and REVIEW_46 proposed read-only audit.

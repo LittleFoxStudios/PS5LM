@@ -1,10 +1,10 @@
 # PS5LM Stateful — Current Status
 
-**Last updated:** 2026-12-31  
-**Current phase:** WP0 Phase 3.6A — shared runtime-configuration implementation and host validation in the isolated diagnostic worktree; PS5 target compile/link and full runtime acceptance remain incomplete  
-**Current gate:** The user-authorized ISO-only shared-config implementation is complete through REVIEW_38_CHECKPOINT and REVIEW_38_TEST_CONTRACT_FIX. The shared parser is integrated into the diagnostic harness and its production CLI-merge helper is exercised by host tests. Safety-only CTest passes 3/3; the Python host suite reports 50/52, with two remaining source-contract failures in the separate, unchanged test_wp0_env_oneshot.py. These host results do not establish that the actual production harness compiles/links against llama.cpp or that the PS5 runtime consumes the file and applies -ub 128. Next gate: READ-ONLY audit of the ISO build script, CMake inputs and patch-stack/write boundaries. Only after that audit should a separate, explicit compile/link authorization be considered. No PS5 build, SDK mutation, patch replay, transfer, signing, installation or launch is authorized by this checkpoint.
+**Last updated:** 2027-01-01  
+**Current phase:** WP0 Phase 3.6A — REVIEW_43 isolated compile/link independently audited; REVIEW_45 fresh deployment and first PS5 hardware diagnostic completed; REVIEW_46 read-only M4/APR/MoE bottleneck audit is next  
+**Current gate:** REVIEW_45 proves that /data/PS5LM/app-args.txt was consumed and live llama read-back applied n_batch=256 / n_ubatch=128. The single 65,536-context / 8,192-output / 4,096-token-M4 transaction preserved seq0 and cleaned seq1, but failed the strict combined latency gate at 21.6732 s (required <15 s). M4 prefill accounted for 21.294183 s. Next: REVIEW_46 read-only audit of the exact ISO APR and MoE-cache source paths plus REVIEW_24/REVIEW_45 timing evidence. No source edits, tests, rebuilds, app-args/env changes, extra hardware runs or console actions are authorized by this checkpoint. Production Stateful integration remains unauthorized.
 
-**Implementation status:** The isolated diagnostic worktree now has a shared app-args.txt parser, bounded same-buffer file loading/hash handling, actual shared CLI merge logic, final config validation and separate parse-time versus effective-context telemetry. The latest reported ISO state is root HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e, llama.cpp HEAD d2bceda3de6d61429b885f4f012bc983c6dcfd50, with the existing dirty llama.cpp diff hash ffede2f549a290ed005625efffca153415be86a070c366f5452f917cb6b4c05f. These local identities/preservation results are present in Gemini's evidence packets; ChatGPT independently checked the published source/test contents and selected hashes, but did not inspect the local WSL worktrees directly. The protected ORIG worktree is reported unchanged. The earlier PS5 M4=4,096 run remains a latency failure (23.7632–24.2975 s combined at effective n_ubatch=64); a PS5 run demonstrating n_ubatch=128 has not occurred. Keep the strict <15 s gate, sequence/Kpool invariance and memory-safety gates unchanged. Remaining matrix/lifecycle, 16K stress, representative RP workload, total GPU allocation stability and APR hardware activity remain incomplete or unverified. Production Stateful integration remains unauthorized.
+**Implementation status:** The shared app-args parser/merge implementation and REVIEW_43 isolated ELF remain the source/build baseline. REVIEW_45 reports a fresh signed executable derived from the REVIEW_43 ELF installed/launched as test title PPSA99576. Runtime configuration provenance and effective ubatch=128 are now demonstrated. The transaction passed sequence/Kpool/cleanup checks but not the latency gate. Direct Memory aggregate acceptance remains qualified by the unresolved format warning and point-in-time sampling semantics; total GPU allocation stability and APR use remain unverified. The local ISO llama.cpp submodule was dirty at REVIEW_45 preflight while its HEAD remained d2bceda3de6d61429b885f4f012bc983c6dcfd50; the exact dirty source used for the build must be audited, not inferred from upstream HEAD. The protected ORIG worktree and production title PPSA99575 remain out of scope.
 
 ## 1. Verified Git baseline and scope
 
@@ -1819,3 +1819,120 @@ The two Python host-suite failures (50/52) remain likely stale source-contract a
 After a corrected binary is built and separately approved for deployment/runtime, the remaining WP0 hardware acceptance gates still include config-file consumption and effective `n_ubatch=128`, the strict under-15-second combined latency target, sequence/Kpool/memory safety, the remaining configuration/lifecycle matrix, 16K output stress, representative RP workload, total GPU allocation stability and APR hardware activity. No threshold relaxation is allowed.
 
 **Current next action: read-only REVIEW_44 format-warning source audit.** The REVIEW_43 ELF remains an immutable, unsigned compile/link artifact.
+
+## 49. WP0 Phase 3.6A — REVIEW_45 deployment, effective config and first M4=4K hardware result (2027-01-01)
+
+The owner published the REVIEW_45 evidence packet at [LittleFoxStudios/GPT/SCRATCH/TEST_REVIEW/REVIEW_45](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_45). ChatGPT retrieved and parsed the preflight, conversion/signing/SELF-inspection records, supplementary-asset verification, app-args/env snapshots, ShadowMount+ log, raw runtime log and JSONL. This is a log/content audit; it does not claim fresh SHA-256 recomputation of every REVIEW_45 file or direct PS5 access by ChatGPT.
+
+### 49.1 Deployment and provenance
+
+The published preflight records expected ISO root HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e, harness SHA-256 2a7ed27139209799e487cc09a876c6db41bc5960fa995bacdce17860615d84ed, REVIEW_43 ELF size 145036400 and SHA-256 d6113bc22a6face68ee74b2c829fa29cc6bdb26879f565013d27a7ddcd46dcdb. The signing tool SHA-256 is reported as cee4d715507ccc892b6db41692d923b42f23848ec76a259401c2fab04d4a82e4.
+
+The tool output reports converted eboot.elf: 67,116,792 bytes, SHA-256 108e1bae10323cfcfe1070b074e4220214710ef3c5d7d8e3878808f4bd593cc3; signed eboot.bin: 66,538,575 bytes, SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af. SELF inspection reports signed/plaintext, 12 segments and integrity valid. All four listed supplementary files report PASS against expected hashes; param.json identifies PPSA99576.
+
+The ShadowMount+ log records removal of the prior PPSA99576 source, installation of the new title (Installed NEW!), launch mount/sandbox preparation and process start as PPSA99576 PID 101. It later records process exit and runtime-layer release. These records establish the reported deployment/launch path for the test title; they do not imply access to PPSA99575.
+
+### 49.2 Shared configuration — PASS
+
+The captured app-args.txt is 369 bytes and contains -b 256 / -ub 128. Runtime JSONL shared_config reports source /data/PS5LM/app-args.txt, size 369, SHA-256 1e7c0aafb7d48ea071b6b3dc264d41ec13a6c0d6bb7101385b443cee6b220b6e; requested n_batch=256 / n_ubatch=128; both imported; no rejected options or CLI overrides; parse validation PASS.
+
+The subsequent effective_config event reports live n_batch=256, n_ubatch=128, context 65,536, unified KV, Flash Attention, q8_0 K/V, MoE streaming enabled, configured MoE cache budget 5,905,580,032 bytes (5,632 MiB), and effective_config_validation PASS. This is the first direct evidence that the shared file reaches the live llama context. moe_actual_alloc_bytes remains UNVERIFIED; the reported cache budget is configuration, not a measured physical allocation.
+
+### 49.3 Bounded transaction result
+
+Run ID: phase36a-r45-20270101T033015Z. Tuple: context 65,536; output 8,192; M4 4,096; one transaction. The M4 fixture hash matches REVIEW_24: D249A286FAF31576637FC0F0E140BF50C91B1F05A75FE6EC4CA422BD94E221FB; 96 unique tokens; diversity 0.0234.
+
+| Metric | REVIEW_45 |
+|---|---:|
+| Clone | 13,860 µs |
+| M4 prefill | 21,294,183 µs |
+| First token | 365,197 µs |
+| Combined | 21.6732 s |
+| Cleanup | 17,158 µs |
+| Generated tokens | 8,192 / 8,192 |
+| DM minimum-largest-free sample | 4,330,618,880 bytes |
+
+The strict combined latency requirement remains <15.0 s. REVIEW_45 therefore FAILS latency by 6.6732 s. M4 prefill is the dominant measured term. Do not lower M4 length, output, context or the latency threshold to turn this into a pass.
+
+Transaction correctness fields report clone equivalence, seq0 tensor/fingerprint/Kpool matches, seq1 refreshed/empty, cleanup verified and zero allocation-failure flags as true. The transaction reports no context unusable condition. total_gpu_alloc_stability remains UNVERIFIED. JSONL memory records are point-in-time samples, not an intra-call peak; Direct Memory acceptance remains qualified by the known %lu / unsigned long long source warning. The 0.75 GiB reserve threshold is unchanged.
+
+### 49.4 APR and file-read evidence
+
+The raw runtime log says PS5 APR is unavailable for the 22,822,007,232-byte model file at /data/PS5LM/models/Qwen4-35B-A3B-RP-Uncensored.i1-IQ2_XS.gguf and falls back to pread (reported rc=0xffffffff, id=0xffffffff, apr_sz=0). The end-of-run MoE log reports 77,126.19 MiB read from file across 18,188 calls / 257,475 ranges in 41,600 ms (1,853.99 MiB/s). This is a run-level aggregate, not an M4-only read-time measurement. APR failure cause, initialization prerequisites and path requirements remain unknown pending REVIEW_46 source inspection.
+
+### 49.5 REVIEW_24 vs REVIEW_45 comparison and caveats
+
+Both runs use the same 4,096-token M4 fixture hash and the same 65,536 / 8,192 tuple. REVIEW_24 effective ubatch was 64; REVIEW_45 effective ubatch was 128.
+
+- M4 prefill: 23.763772 s to 21.294183 s (about 10.4% lower; about 11.6% higher token throughput).
+- Combined: 23.8232 s to 21.6732 s (about 9.0% lower).
+- The latency gate still fails in both runs.
+
+The sampled in-M4 MoE profile lines are not equivalent windows and must not be treated as integrated M4 totals:
+- REVIEW_24 at elapsed_us=673176952: 33,600 copies; 8.2 ms/copy; 6.7 ms waiting for expert IDs; 1.51 ms read; 6.3 ms between copies; 3.8 fills/copy.
+- REVIEW_45 at elapsed_us=645485929: 16,800 copies; 14.2 ms/copy; 12.2 ms waiting for expert IDs; 2.07 ms read; 7.6 ms between copies; 5.0 fills/copy.
+
+These one-line samples do not show router-ID wait or file-read time dropping at ubatch 128; in the displayed sample they are higher. Because cumulative copy counts and sampling windows differ, this alone does not prove ubatch 128 worsened the aggregate. REVIEW_45 has two JSONL during_m4_prefill memory snapshots at 637190442 and 647626084 µs, then after_m4_prefill at 657192514 µs. Its JSONL has no event named m4_diag_timing; its raw .log contains no M4/prefill/clone/timing lines. REVIEW_24 similarly exposes point snapshots and terminal tx timing, not a per-substage timer stream. Do not invent missing stage boundaries.
+
+### 49.6 Disposition
+
+PASS: Fresh test-title signing/inspection and reported PPSA99576 install/launch; shared app-args provenance and live effective n_ubatch=128; one transaction's sequence/Kpool preservation and seq1 cleanup.
+
+FAIL: Strict combined latency target for M4=4,096 (21.6732 s).
+
+UNVERIFIED / OPEN: APR availability root cause; actual MoE cache allocation; total GPU allocation stability; full memory-safety acceptance; complete 56-test/configuration/lifecycle/stress matrix; representative RP corpus; Direct Memory aggregate trust pending format-warning correction.
+
+See the [REVIEW_45 evidence packet](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_45).
+
+
+## 50. WP0 Phase 3.6A — REVIEW_46 next gate: read-only M4, APR and MoE tuning/source audit (2027-01-01)
+
+PROPOSED — READ-ONLY SOURCE AND LOG AUDIT. This is the next task. It supersedes REVIEW_44 as the immediate priority; REVIEW_44 is still not completed. No source change, test change/execution, configuration edit, rebuild, hardware rerun, signing, deployment or console action is authorized.
+
+### 50.1 Exact sources and immutable evidence
+
+Use the exact local ISO diagnostic worktree /home/josh/src/PS5LM-wp0-r26-diag and the REVIEW_45 packet. Before analysis, record ISO root HEAD/status and exact third_party/llama.cpp HEAD/status, actual dirty llama.cpp diff hash, relevant source-file SHA-256 values, compiled harness source SHA-256 and REVIEW_43 ELF identity. The REVIEW_45 preflight reported root HEAD 03eaf691c1012f8d4d99e8107eeef0db5ae8151e; llama.cpp HEAD d2bceda3de6d61429b885f4f012bc983c6dcfd50; submodule working tree modified; harness directory untracked. If material source identity differs, document it and stop analysis of that changed source until provenance is reconciled. Do not inspect or modify ORIG.
+
+### 50.2 APR failure — exact call path, not guesses
+
+Trace the exact PS5 APR unavailable log site and its caller/callee chain in the local ISO llama.cpp overlay. Explain:
+- What rc=0xffffffff, id=0xffffffff, apr_sz=0 mean according to the actual API types/implementation.
+- Which APR initialization, file registration, path or storage-location conditions are required on PS5.
+- Whether /data/PS5LM/models/... is an eligible path and what path the runtime actually passes to APR.
+- Whether failure is due to unsupported location/registration, initialization order, permissions, file sizing/representation, unavailable API/runtime capability or another demonstrated cause.
+- Which source and logs prove the conclusion; distinguish FACT from inference.
+
+Do not propose copying the 22.8 GB model to another path, changing mounts, registering APR assets, or changing initialization as an action. Identify candidate prerequisites only. No PS5 filesystem or config mutations.
+
+### 50.3 Zero-rebuild tuning hypothesis: ubatch 256 + MoE cache 7680 MiB
+
+The owner proposes evaluating -b 256 -ub 256 and --moe-cache-mib 7680 using existing shared configuration, without C++ changes. Audit this as a feasibility question only.
+
+Inspect the exact local:
+- llama_moe_cache::max_batch declaration and all uses.
+- Complete check_stream() function, token/slot-capacity guards.
+- llama context n_batch / n_ubatch validation and any MoE-specific ubatch clamping.
+- Cache-budget parsing, bytes/MiB conversion, allocation/eviction policy and actual-allocation telemetry.
+- Transient scratch/graph allocations that may grow at ubatch 256.
+- Shared app-args allowlist/precedence and whether ubatch 256 plus 7680 MiB would be accepted and read back without a C++ change.
+
+Important source discrepancy: public pinned upstream commit d2bceda3de6d61429b885f4f012bc983c6dcfd50 has static constexpr int64_t max_batch = 32 in src/llama-moe-cache.cpp (line 369 in that upstream snapshot), with check_stream() rejecting zero, over-max_batch or slot-capacity-exceeding token batches (around line 698). This does not establish the value in the dirty ISO overlay actually used for REVIEW_43. The previously discussed 512 may be a local overlay value; verify exact local source and diff before using it.
+
+Current REVIEW_45 facts: effective n_batch=256 / n_ubatch=128; configured cache budget 5,632 MiB; moe_actual_alloc_bytes=UNVERIFIED; point-sampled minimum largest-free Direct Memory block 4,330,618,880 bytes (~4.03 GiB); memory sampling is not an intra-call peak; total GPU allocation stability UNVERIFIED.
+
+Arithmetic-only scenario: 7,680 MiB minus 5,632 MiB is +2,048 MiB (=2 GiB). Subtracting 2 GiB from the observed ~4.03 GiB sample gives ~2.03 GiB, above the 0.75 GiB reserve floor. This is not a fit/safety proof: configured budget is not actual allocation, the current sample is point-in-time/largest-contiguous-free, ubatch 256 can increase transient scratch/graph demand, and no concurrent peak/allocation-stability measurement exists. Provide a defensible bound or classify fit as UNVERIFIED. Do not call it cleanly fitting unless actual source math and evidence support that conclusion.
+
+### 50.4 REVIEW_45 / REVIEW_24 profile and timer reconstruction
+
+Use the exact JSONL and raw logs in the published REVIEW_45 and REVIEW_24 packets. Re-extract every MoE profile record around seq0 prefill, clone, M4 prefill, first decode and generation, with elapsed_us, cumulative copy count, in-copy time, expert-ID wait, between-copy time, file-read time, uploads and fills/copy. Extract exact JSONL memory phase timestamps. Locate source timer start/stop boundaries and determine what m4_prefill_us includes/excludes. Check whether distinct m4_diag_timing or an equivalent exists in source/raw log.
+
+REVIEW_45 JSONL currently shows point-in-time M4 memory events plus aggregate tx.m4_prefill_us; the raw log has no M4/prefill/clone/timing lines. Do not sum overlapping/cumulative profile averages as if they were elapsed M4 time. Do not attribute the full-run 77,126.19 MiB / 41.6 s file-read summary to M4. Distinguish sample averages from cumulative totals and M4-only counters. Reconcile why the sampled REVIEW_45 line (12.2 ms expert-ID wait / 2.07 ms read per copy) is higher than the REVIEW_24 sampled line (6.7 ms / 1.51 ms) despite the lower total M4 prefill. Determine what can and cannot be inferred.
+
+### 50.5 Deliverable and stop condition
+
+Return a read-only report with source identities/hashes; APR call path, API semantics and proven path prerequisites; exact dirty-overlay max_batch/check_stream logic; cache-budget allocation behavior; a GO / NO-GO / UNVERIFIED assessment of ubatch 256 + 7680 MiB with assumptions and memory calculations; REVIEW_24/REVIEW_45 timing/profile comparison and timer boundaries; FACT / INFERENCE / UNVERIFIED findings; one recommended next experiment; and confirmation no files/config/tests/build/SDK/console/Git refs were modified.
+
+Stop after the report. Any app-args change or PS5 rerun—including testing ubatch 256/cache 7680—requires separate explicit owner approval. Any source edits, instrumentation, build or deployment each require separate authorization. Preserve REVIEW_43 and REVIEW_45 artifacts unchanged.
+
+Objective: understand APR root cause, identify the true M4 bottleneck, and rigorously assess the proposed config-only tuning before authorizing another hardware run.
+
