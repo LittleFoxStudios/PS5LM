@@ -1,10 +1,10 @@
 # PS5LM Stateful — Current Status
 
 **Last updated:** 2027-01-01  
-**Current phase:** WP0 Phase 3.6A — REVIEW_47 scoped latency pass completed; Gate A local APR source/build audit completed with PARTIAL PASS; the 128K / 16K output / 16K M4 stress PREAD probe has passed read-only source preflight and is awaiting separate run approval; the full WP0 matrix remains incomplete.  
-**Current gate:** Gate A confirms local 0041/0042 implementation presence and selected REVIEW_45/47 binary fingerprints, but complete source-to-binary feature parity is PARTIAL/UNVERIFIED. The final ELF declares the APR libraries and the native link command supplied the Ampr stub, but NID-level import binding and firmware 13.60 export compatibility remain UNKNOWN. APR wait calls have no timeout/cancellation/watchdog. The next gate is a separate owner run-approval review for one zero-rebuild PREAD capacity probe on the exact REVIEW_47 PPSA99576 binary at ctx_tier=131072, output_tier=16384 and M4=16384; see the new pre-execution specification.  
-**Current restrictions:** The read-only harness preflight is complete; the capacity probe itself has NOT been run or authorized. No env.txt/app-args change, source edit, build, signing, package, install, deployment or PS5 launch is authorized here. Keep PPSA99575 and /home/josh/src/PS5LM-wp0 protected; only the isolated diagnostic path remains in scope for any separately authorized owner-side work. Do not activate APR. Preserve the strict <15 s gate where already defined, the 0.75 GiB Direct Memory reserve, sequence/Kpool invariance and memory-safety requirements. Actual MoE allocation, total GPU allocation stability, intra-call Direct Memory peak and REVIEW_44 format-warning mapping remain open. Production Stateful integration remains unauthorized.  
-**Implementation status:** REVIEW_47 remains the immutable PREAD baseline: eboot.bin SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af; app-args remains -b 256 / -ub 256 / --moe-cache-mib 5632. Gate A classification: Local 0041/0042 implementation presence: PASS; selected binary fingerprints: PASS; complete source-to-binary feature parity: PARTIAL/UNVERIFIED. NID-level imports and firmware 13.60 compatibility are UNVERIFIED; APR wait recovery is OPEN; APR DMA was NOT ACTIVE in REVIEW_47. The source preflight confirms the proposed 128K / 16K output / 16K M4 selector and normal-path generation/cleanup sequence. Actual hardware capacity, output completion, memory reserve and allocation behavior remain untested; this binary cannot prove the continuous 0.75 GiB Direct Memory reserve or actual MoE allocation. Phase 1 implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
+**Current phase:** WP0 Phase 3.6A — the single 128K / 16K output / 16K M4 PREAD diagnostic completed on PPSA99576. Normal-path functional, forced-output, seq0 invariance and seq1 cleanup checks PASS; the strict combined-latency gate FAILS. Gate A NID/wait-recovery work and Gate B PPR/firmware 13.60 feasibility research are now authorized read-only and remain incomplete. The full WP0 matrix remains incomplete.  
+**Current gate:** The latest run reports 131,008 / 131,072 unified-KV cells occupied, 16,384 / 16,384 forced output tokens, zero allocation/device-loss/graph errors, and a 2.8965 GiB minimum sampled Direct Memory largest-free-block value. The overall harness result is still FAIL because clone + M4 prefill + first-token latency is 82.4973 s against the strict <15 s gate; M4 prefill accounts for 82.4267 s. PREAD fallback is confirmed. The log also reports substantial MoE model-file reads, but those counters must not be mistaken for an M4-only timing breakdown without verifying their local counter scope.  
+**Current restrictions:** Gate A offline NID/export verification and APR wait-recovery assessment, plus Gate B PPR packaging / firmware 13.60 feasibility research, are authorized READ-ONLY only. No source/header/build-script edits, runtime configuration changes, packer execution, build, signing, package creation, transfer, installation, deployment, console launch, cleanup or APR activation is authorized. No additional hardware run or PREAD micro-tuning is authorized. Keep PPSA99575 and /home/josh/src/PS5LM-wp0 protected. Product-profile M4 remains 8K; the completed 16K M4 run was engineering stress. Production Stateful integration remains unauthorized.  
+**Implementation status:** REVIEW_47 remains the immutable PREAD baseline (`eboot.bin` SHA-256 `30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af`; app-args unchanged). The run packet reports the same binary hash; ChatGPT independently verified app-args before/after are identical in the published packet, but did not receive the binary for a new hash. The run's effective configuration is 131072 context / 16384 output / 16384 M4, two sequence identities and unified KV. Normal-path clone/invariance/cleanup checks and forced full output pass; overall transaction fails only the post-hoc latency gate. DM telemetry is 317 point samples (zero invalid); continuous 0.75 GiB reserve, actual MoE allocation and total GPU allocation stability remain UNVERIFIED. NID/firmware exports and APR wait recovery remain OPEN; APR DMA was not active. Phase 1 implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
 
 ## 1. Verified Git baseline and scope
 
@@ -2208,3 +2208,55 @@ The 15-second metric must be reported precisely as clone + M4 prefill + first to
 The owner/Gemini report says the diagnostic root remains at 03eaf691c1012f8d4d99e8107eeef0db5ae8151e, llama.cpp at d2bceda3de6d61429b885f4f012bc983c6dcfd50, REVIEW_47 eboot hash matches exactly, and no source/config files were modified or built/launched. The spec document's absence from this worktree is expected for the separate documentation branch; it is not a source-worktree defect.
 
 Next: prepare the separate run-approval review with the exact one-shot env diff, run-ID/path collision checks, binary/model verification, stop conditions and explicit acceptance of the telemetry limitations. No env.txt or app-args.txt edit, PS5 launch, build, package, installation, APR activation or production-title action is authorized by this checkpoint.
+
+## 58. WP0 Phase 3.6A — 128K / 16K output / 16K M4 PREAD diagnostic result; Gate A/B read-only work approved (2027-01-01)
+
+**RUN COMPLETED — NORMAL-PATH FUNCTIONAL/CAPACITY CHECKS PASS; OVERALL HARNESS FAILS STRICT LATENCY GATE.** The owner published the single authorized run packet at [GPT/SCRATCH/WP0_128K_16K_M4](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/WP0_128K_16K_M4). ChatGPT independently read the JSONL, run log, environment diff, app-args before/after files and ShadowMount+ post-run log from GitHub. Local WSL/device access and the exact deployed binary bytes were not available to ChatGPT.
+
+### 58.1 Run identity and configuration
+
+- RUN_ID: `wp0-128k-16k-m4-20270101T101222Z`.
+- Target: PPSA99576 only; ShadowMount+ records PID 94 / app_id 0x00000018; process start 15:50:07 and stop 16:11:11 on 2027-01-01.
+- ShadowMount+ record identifies firmware 13.60 and version v1.7beta7.
+- Effective config: ctx=131072, per-sequence ctx=131072, n_seq_max=2, unified KV, batch/ubatch=256/256 and configured MoE cache budget 5,632 MiB.
+- PREAD fallback is confirmed by the model loader: APR path resolution failed for the loose /data GGUF (rc=0xffffffff; invalid ID) and it fell back to PREAD.
+- Published app-args before/after files share the exact same Git blob SHA. Published env diff changes only RUN_ID, LOG, JSONL and the three approved selectors.
+- **Owner-reported binary identity:** REVIEW_47 eboot.bin size and SHA-256 match the approved baseline. The binary was not uploaded in this packet; ChatGPT did not independently rehash its bytes.
+
+### 58.2 Dimensioned transaction result
+
+- Requested / generated output: 16,384 / 16,384 tokens; forced with suppress_eog=true. This is a token-count stress result, not natural-EOS or quality validation.
+- Unified-KV occupancy: 98,240 shared prefix + 16,384 M4 + 16,384 generated = 131,008 / 131,072 unique cells, leaving 64 nominal positions. This is not two independent 128K allocations.
+- Clone equivalence, seq0 tensor/fingerprint/Kpool equality, seq1 refresh, seq1 empty state, cleanup attempted/verified: all true.
+- Allocation failure, device loss and graph error: zero.
+- M4 fixture diversity is low: 96 unique tokens; diversity 0.0059.
+
+The normal-path functional/capacity/invariance/cleanup dimensions PASS for this transaction. The harness itself reports `ok=false`, `overall_verdict="FAIL"`, `exit_code=1`, `reason="latency_ge_15s"`; the summary reports 0 completed passing transactions out of 56 required. Full WP0 acceptance is not achieved.
+
+### 58.3 Latency and PREAD accounting
+
+- Clone: 26,608 µs (0.0266 s).
+- M4 prefill: 82,426,681 µs (82.4267 s).
+- First token: 44,033 µs (0.0440 s).
+- Combined: 82.4973 s, failing the strict <15.0 s gate by 67.4973 s.
+- The latency predicate is evaluated after normal-path generation, seq1 cleanup and seq0 verification; it did not abort this run.
+- The log reports 19,072 model-file read calls, 317,649 ranges, 95,275.61 MiB read in 56,283.42 ms. This confirms substantial model-file reads under the PREAD fallback. It does **not** prove that 99.91% of the combined latency or the entire M4 prefill time is PREAD: the upstream MoE cache counters are cumulative rather than demonstrably M4-phase-specific. Gemini must verify the exact local overlay's counter scope and separate phase-specific I/O from prefill compute before making a causal claim.
+
+### 58.4 Memory and outstanding limitations
+
+- Transaction reports 317 discrete DM samples, zero invalid samples, and minimum sampled largest-free-block of 3,110,076,416 B (about 2.8965 GiB).
+- This is sampled evidence only; it does not prove the continuous 0.75 GiB Direct Memory reserve.
+- Actual MoE allocation and total GPU allocation stability remain UNVERIFIED.
+- Unified-KV margin is 64 nominal cells.
+- One transaction does not cover the 56-transaction matrix or the repeated lifecycle cycles.
+
+### 58.5 Next authorized work — READ-ONLY
+
+The owner explicitly approved:
+1. Gate A offline NID verification using REVIEW_45 eboot.elf (expected SHA-256 108e1bae10323cfcfe1070b074e4220214710ef3c5d7d8e3878808f4bd593cc3), comparison against exact SDK / firmware 13.60 exports, and read-only APR wait-recovery assessment.
+2. Gate B read-only PPR packaging / firmware 13.60 feasibility research: local tools/pprpack and SDK/toolchain provenance; eboot-ppr.bin versus eboot.bin; donor .pkg / ContentID / passcode and PlayGo/download metadata; actual console storage headroom; install and rollback route; and a proposal-only /app0 model-path allowlist diff.
+
+The detailed Gemini handoff is [WP0 Phase 3.6A post-run result and Gate A/B read-only handoff](audits/WP0_PHASE3_6A_128K_16K_M4_POSTRUN_AND_GATE_B_NID_READONLY_HANDOFF.md).
+
+**No further run, source edit, path allowlist change, env/app-args change, build, signing, packer execution, package creation, installation, transfer, deployment, cleanup, console launch or APR activation is authorized.** PPSA99575 and the protected /home/josh/src/PS5LM-wp0 worktree remain untouched.
+

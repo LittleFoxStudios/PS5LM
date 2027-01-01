@@ -1,7 +1,7 @@
 # WP0 Phase 3.6A — APR Turbo / 128K dual-sequence Qwen4 roadmap
 
 **Date:** 2027-01-01  
-**Status:** ROADMAP ACCEPTED AS THE CURRENT PLANNING DIRECTION — Gate A local audit completed PARTIAL PASS; next proposed work is the non-authorizing 128K PREAD capacity-probe specification; no run authorized  
+**Status:** ROADMAP ACCEPTED AS THE CURRENT PLANNING DIRECTION — latest 128K / 16K output / 16K M4 PREAD diagnostic completed with normal-path functional/capacity/invariant checks PASS but overall strict-latency FAIL; Gate A NID/wait-recovery and Gate B PPR/FW13.60 feasibility work approved READ-ONLY and pending; no packaging, build, install or APR activation authorized
 **Target title:** PPSA99576 only  
 **Model:** Qwen4-35B-A3B-RP-Uncensored.i1-IQ2_XS.gguf  
 **Prior result:** REVIEW_47 scoped latency pass, 14.8604 s at context 65,536 / output 8,192 / M4 4,096, n_batch=256 / n_ubatch=256, configured MoE cache budget 5,632 MiB.
@@ -59,7 +59,7 @@ Gate A is therefore **PARTIAL PASS / NOT CLOSED**. No package, build, source/con
 3. Decide and document APR wait liveness/recovery requirements before live APR activation.
 ## 4. Gate B — PPR packaging and installation feasibility
 
-**Proposed design/preflight only until separately authorized.**
+**READ-ONLY FEASIBILITY RESEARCH APPROVED 2027-01-01. No packer execution, package build, signing, install, transfer, launch or console mutation.**
 
 1. Establish the exact model file set and SHA-256 from the owner-controlled source. The REVIEW_47 raw log identifies the current single GGUF as 22,822,007,232 bytes; confirm that the selected model still has this exact identity before packaging.
 2. Determine package size, storage headroom, PPR content layout, title metadata, `downloadDataSize` behavior and install requirements for this console's actual firmware and SDK.
@@ -118,6 +118,10 @@ Only after APR activation and matched baseline evidence:
 
 ## 9. Current next action
 
-**COMPLETED (owner/Gemini-reported):** read-only harness control-flow and memory-telemetry preflight passed for normal-path feasibility; next is separate run-approval review only for one zero-rebuild PREAD capacity probe on PPSA99576 using the immutable REVIEW_47 eboot.bin, unchanged app-args and proposed env selectors 131,072 context / 16,384 output / 16,384 M4 engineering stress. The proposed run remains NOT AUTHORIZED. Source preflight confirms normal-path generation and seq0/seq1 checks complete before the latency verdict. This binary cannot prove a continuous 0.75 GiB Direct Memory reserve or actual MoE allocation, and external watchdog behavior remains unknown. A separate owner approval must explicitly acknowledge these limits before any env edit or launch.
+**COMPLETED — one bounded PREAD diagnostic run:** `wp0-128k-16k-m4-20270101T101222Z` on PPSA99576 completed the normal transaction path. It generated 16,384 forced tokens, occupied 131,008 / 131,072 unified-KV cells, verified seq0 invariance and seq1 cleanup, and reported zero allocation/device-loss/graph errors. Its overall result is FAIL on the strict clone + M4 prefill + first-token gate: 82.4973 s (M4 prefill 82.4267 s), against <15.0 s. The minimum sampled Direct Memory largest-free-block value was about 2.8965 GiB across 317 samples; this is not continuous reserve proof. Actual MoE allocation and total GPU allocation stability remain UNVERIFIED. Full WP0 matrix remains incomplete.
 
-Gate B package and firmware-13.60 feasibility research may proceed read-only. NID-level import verification and APR wait-recovery remain Gate A closure items. No source patch, env/app-args edit, build, signing, packaging, installation, deployment or PS5 run is authorized by this roadmap.
+The run confirms APR resolver failure for the loose /data GGUF and fallback to PREAD. The log reports 95,275.61 MiB read in 56,283.42 ms across 19,072 calls and 317,649 ranges. Do not attribute all of this time to the M4 phase until the local counter lifetime/scope is verified; the upstream cache counters are cumulative.
+
+**NEXT — APPROVED READ-ONLY:** (1) close Gate A's NID/import/export verification using REVIEW_45 eboot.elf and check APR wait-recovery options; (2) complete Gate B PPR packaging / firmware 13.60 feasibility research, including local pprpack/SDK provenance, PPR-specific eboot, donor ContentID/passcode, PlayGo/download metadata, actual console storage headroom, install/rollback path and a proposal-only /app0 allowlist diff. Use the dedicated post-run audit/handoff record.
+
+This approval does not authorize source/config changes, path allowlist implementation, PPR packer execution, build, signing, package creation, install, transfer, deployment, console launch/cleanup, another PREAD/APR run, or live APR activation. Any such step requires new, separately scoped owner approval. Product-profile M4 remains 8K; the completed 16K M4 run is engineering stress only.
