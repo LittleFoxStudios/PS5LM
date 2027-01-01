@@ -60,6 +60,7 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 - WP0_PHASE3_6A_REVIEW45_CHATGPT_RUNTIME_LOG_AUDIT.md — ChatGPT read-only reconciliation of the fresh REVIEW_43-derived fSELF deployment and PPSA99576 launch, shared app-args provenance/effective ubatch=128, first 4K-M4 transaction, latency failure, sequence checks, APR fallback and MoE profile evidence.
 - WP0_PHASE3_6A_REVIEW46_M4_APR_MOE_READ_ONLY_NEXT_GATE.md — proposed read-only audit of the exact ISO APR call path, dirty-overlay max_batch/check_stream and cache budget, ubatch=256 + 7680 MiB feasibility, and REVIEW_24/REVIEW_45 M4 timing/profile evidence.
 - WP0_PHASE3_6A_REVIEW46_GEMINI_AUDIT_RECONCILED.md — owner/Gemini-reported read-only source audit and ChatGPT reconciliation, including dirty-overlay max_batch=512, config-only ubatch/cache acceptance, memory caveats, M4 timing/profile findings and external APR path corroboration.
+- WP0_PHASE3_6A_REVIEW47_CHATGPT_RUNTIME_EVIDENCE_RECONCILED.md — ChatGPT's GitHub review of the published REVIEW_47 packet, exact app-args/env diffs, ShadowMount+ lifecycle and full JSONL transaction: 14.8604 s scoped latency pass at ubatch 256/cache 5,632 MiB, with incomplete matrix and explicit memory/allocation/APR/format-warning qualifications.
 - WP0_PHASE3_6A_REVIEW47_UBATCH256_CONFIG_ONLY_TEST_GATE.md — proposed single-variable 65,536 / 8,192 / M4=4,096 hardware test at n_ubatch=256 while retaining the 5,632 MiB cache budget; requires separate owner approval.
 
 
