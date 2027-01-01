@@ -1775,3 +1775,20 @@ The SDK checkout is not a Git repository in this environment; only its revision 
 
 The next evidence step is to supply the ELF and Stage B–G logs, actual linker arguments, archive list and `why-extract.txt` as attachments or in a REVIEW_43 packet, so hashes and arguments can be independently recomputed. The format warning must be reviewed separately before future runtime validation. Signing, packaging, staging, transfer, installation, launch and production Stateful integration remain unauthorized.
 
+
+
+## 47. WP0 Phase 3.6A — REVIEW_43 ChatGPT GitHub log audit (2027-01-01)
+
+ChatGPT fetched all nine REVIEW_43 files from [the published logs directory](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_43/ATTACHMENTS/logs) and independently recomputed their SHA-256 values. All nine match the values in the Gemini summary.
+
+ChatGPT also fetched the published REVIEW_42 manifest from GitHub, confirmed its 83 unique symbol names and exact 83-entry version map, and reconstructed the complete expected linker argument vector with path expansion. The actual `stage_g_linker_args.txt` has 179 arguments and matches all 179 expected arguments in exact order, with zero mismatches. The NUL-delimited archive list contains six ordered paths matching the archive arguments. Stage E reports 83 unique map entries and the generated map hash matches the existing RADV map hash.
+
+The Stage C log contains 183 warnings (180 `-Wunreachable-code-generic-assoc`, three `-Wmissing-field-initializers`) and no errors. Stage D contains four deprecated API warnings and one genuine `%lu` versus `unsigned long long` format-type mismatch. Correct the latter in a separately authorized source change before relying on the affected Direct Memory telemetry in later runtime validation; do not modify the completed ELF.
+
+**Disposition: PASS for the logged isolated compile/link operation.** Stage G records `STAGE_G_EXIT=0`, the approved ELF path, size 145,036,400 bytes and digest `d6113bc22a6face68ee74b2c829fa29cc6bdb26879f565013d27a7ddcd46dcdb`. The ELF bytes were not uploaded, so ChatGPT has not recomputed the digest from the artifact; it is a value recorded in the independently hash-verified Stage G log.
+
+**Scope clarification:** the Stage G post-link integrity log records `ORIG_HEAD` and reads the ORIG harness and CMake hashes. This was a read-only ORIG access, despite the stricter handoff instruction not to access ORIG. The recorded values match the known baseline; no modification is shown. Do not describe the compile procedure as having made no ORIG access. The REVIEW_43 audit script itself did not re-read ORIG. No console operation appears in the logs; non-access to `PPSA99575` remains owner/Gemini-reported.
+
+The output inventory supports build outputs under `$OUT`, but there is no kernel-level write trace. The SDK checkout lacks Git metadata, so full file-by-file cleanliness is unverified. See [the detailed ChatGPT GitHub log audit](audits/WP0_PHASE3_6A_REVIEW43_CHATGPT_GITHUB_LOG_AUDIT.md).
+
+**Next gate:** separately review and obtain authorization for the format-string correction before further runtime validation. No signing, SELF/fSELF conversion, packaging, staging, transfer, installation, launch or production Stateful integration is authorized.

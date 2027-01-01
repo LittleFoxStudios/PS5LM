@@ -63,7 +63,7 @@ This log records approved project decisions. Proposals and unresolved questions 
 
 ## D-0009 — WP0 consumes shared model-runtime settings from app-args.txt
 
-- **Status:** APPROVED DESIGN DIRECTION — IMPLEMENTED IN ISO; ISOLATED PRODUCTION-HARNESS COMPILE/LINK REPORTED PASS (REVIEW_43 PARTIAL AUDIT)
+- **Status:** APPROVED DESIGN DIRECTION — IMPLEMENTED IN ISO; LOGGED ISOLATED COMPILE/LINK PASS (REVIEW_43 CHATGPT GITHUB LOG AUDIT)
 - **Date:** 2026-12-31
 - **Decision:** WP0 should consume a deliberately allowlisted set of shared model-runtime settings from `/data/PS5LM/app-args.txt`, so the official application and the WP0 feasibility harness use one user-maintained source for common model-runtime values.
 - **WP0-owned configuration:** Test context/output/M4 selectors, single-transaction mode, run ID and raw/JSONL log destinations remain in `/data/PS5LM/env.txt`. WP0 safety-owned invariants remain authoritative and cannot be overridden by `app-args.txt`: pinned model identity/hash, selector-selected context tier, `n_seq_max=2`, `n_rs_seq=0`, unified KV, and sequence-isolation/cleanup behavior.
@@ -90,3 +90,10 @@ The owner separately authorized the isolated production-harness compile/link on 
 ### D-0009 compile/link validation update — REVIEW_43 (2027-01-01)
 
 The owner supplied Gemini's REVIEW_43 report that the authorized isolated compile/link completed with Stage B–G exit code 0 and produced the expected unsigned ELF. The report's disposition is PARTIAL PASS because actual logs/artifact bytes have not been independently inspected by ChatGPT and SDK/ORIG/filesystem-wide write evidence remains limited. The `%lu` / `unsigned long long` compiler warning is a separate source-review item before later runtime validation. This does not approve signing, deployment, console launch or production Stateful integration. See [the REVIEW_43 post-build checkpoint](audits/WP0_PHASE3_6A_REVIEW43_OWNER_REPORTED_POST_BUILD_AUDIT.md).
+
+
+### D-0009 REVIEW_43 log-audit update — 2027-01-01
+
+ChatGPT fetched all nine published REVIEW_43 logs and independently recomputed their SHA-256 values. All match the Gemini report. The actual 179 linker arguments were compared element-by-element against a reconstruction from the GitHub-published REVIEW_42 manifest: exact ordered match, zero differences. Stage G records exit code 0 and the expected ELF path, size and SHA-256. The ELF itself was not uploaded, so its bytes were not independently rehashed.
+
+A real `%lu` / `unsigned long long` format mismatch remains in the harness telemetry and must be corrected in a separately authorized source change before relying on that Direct Memory value in subsequent runtime validation. Stage G also contains read-only checks of ORIG HEAD and two ORIG source hashes, contrary to the stricter handoff instruction not to access ORIG; the values match the known baseline and no write is shown. No signing/deployment/runtime approval is added. See [the REVIEW_43 ChatGPT GitHub log audit](audits/WP0_PHASE3_6A_REVIEW43_CHATGPT_GITHUB_LOG_AUDIT.md).

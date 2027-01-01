@@ -55,6 +55,7 @@ Keep independent reviewer reports separate from the consolidated synthesis. Do n
 - WP0_PHASE3_6A_REVIEW35_CONFIG_OWNERSHIP_AUDIT.md — REVIEW_35 read-only source/dataflow audit, exact diagnostic-worktree identity, proof that WP0 does not read app-args.txt, and a compatibility flaw in the proposed fail-closed parser because the owner's real app-args file contains known WP0-owned/server-only options. Gates next work to a design-only REVIEW_36 refinement.
 - WP0_PHASE3_6A_REVIEW42_LINK_MANIFEST_AND_COMPILE_LINK_AUTHORIZATION.md — REVIEW_36–REVIEW_38 follow-through and REVIEW_42 manifest structural audit; records the owner's explicit ISO-only compile/link authorization, exact ELF stop endpoint, required deterministic archive-discovery correction and the fact that local WSL execution/result are still pending.
 - WP0_PHASE3_6A_REVIEW43_OWNER_REPORTED_POST_BUILD_AUDIT.md — owner-supplied Gemini read-only post-build report; records the reported unsigned ELF identity, Stage B–G exits, 179 linker arguments, six archive hashes, warning inventory, preservation checks and the remaining independent-evidence/SDK/ORIG/write-trace limitations.
+- WP0_PHASE3_6A_REVIEW43_CHATGPT_GITHUB_LOG_AUDIT.md — ChatGPT's read-only GitHub retrieval of all nine REVIEW_43 log files, independent SHA-256 recomputation, exact 179-argument ordered comparison against REVIEW_42, archive-list and why-extract review, warning triage, ELF-byte limitation and ORIG read-access clarification.
 
 
 ## Latest checkpoint
@@ -64,3 +65,6 @@ WP0 Phase 3.6A REVIEW_42 is the latest engineering authorization checkpoint: [li
 The bounded shared-config implementation is reported complete in the ISO diagnostic worktree. Safety-only CTest is 3/3 PASS; the Python host suite is 50/52, with two source-contract mismatches still open. ChatGPT independently fetched the REVIEW_42 manifest and verified its 83 symbol mappings, 17 wrap arguments, 32 SDK shared libraries and complete final linker command. The owner has explicitly authorized the isolated compile/link ending only at the specified fresh-output `llvm-pie.elf`.
 
 **Current state: AUTHORIZED — EXECUTION NOT YET EVIDENCED.** The local WSL command has not been run by ChatGPT because this session has no shell connected to the owner's worktree. The mandatory `LC_ALL=C` and NUL-delimited regular-archive discovery guard must be applied before link. No signing, packaging, staging, transfer, installation, launch or production-title access is authorized.
+
+
+The Stage D `%lu` / `unsigned long long` format warning is a source correction gate before subsequent runtime validation. Stage G's log shows read-only ORIG HEAD/file-hash inspection despite a stricter handoff instruction not to access ORIG; the values match the known baseline. No signing or downstream deployment action is authorized.
