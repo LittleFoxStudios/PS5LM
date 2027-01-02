@@ -215,3 +215,21 @@ Return a read-only report with:
 - Firmware 13.60 install/storage/rollback assessment and exact next blockers.
 
 **Final REVIEW_55 verdict:** READ-ONLY PREFLIGHT COMPLETE / BLOCKED / PARTIAL, with each gate separately classified. A successful REVIEW_55 report is not permission to implement, build, package, install, launch, or activate APR.
+
+
+## 9. Corrected packaging-route finding — donor/modulus are not global prerequisites (2027-01-02)
+
+The original REVIEW_55 inspection scope focused on the repository's native `tools/pprpack` implementations and correctly asked whether their donor/modulus assumptions could be satisfied. The later bounded local scan reported neither input in the scanned trees. **That result is specific to those packer implementations; it does not prove all PPR title-package routes require a donor PKG or modulus.** Any wording above that might be read as a project-wide packaging blocker is superseded by this correction.
+
+**EXTERNAL REPORT:** [cobanov/PS5LM issue #164](https://github.com/cobanov/PS5LM/issues/164) reports a working PPR-packaged title on firmware 13.00 / kstuff-ng 1.04. It identifies LibUltraPkg v3.0.0 as installing and launching cleanly and offers a Pack.dll build; the older LibProsperoPkg route failed with EICV 0x80020060. The report describes a PPR-installed Qwen4-35B-A3B model pair resolving 2/2 ACTIVE and measured 5.1× prefill / 1.59× cold TTFT versus PREAD. The user selects this as our primary route and confirms that it does not follow the donor-PKG route.
+
+**FACT — GitHub metadata:** the candidate source archive `LittleFoxStudios/GPT/main/SCRATCH/ULTRAPACK ampr-emu-ng-0.5.2-source.tar.gz` exists at 693,025 bytes, blob SHA-1 `5dce0a66ca317d88c3b4c89bf2f32115163b043b`. **OWNER-REPORTED:** local copy at `D:\\GPT\\GPT\\SCRATCH\\ULTRAPACK ampr-emu-ng-0.5.2-source.tar.gz` and untracked GUI `D:\\GPT\\GPT\\SCRATCH\\TOOLS\\PS5 UltraPack\\PS5 UltraPack.exe`. The archive bytes were not unpacked and the local GUI executable was not inspected. It remains UNVERIFIED whether these are the exact LibUltraPkg v3.0.0 / Pack.dll implementation described by issue #164.
+
+**Corrected disposition:**
+- Missing donor/modulus: BLOCKS only the native C `tools/pprpack` route; not a blocker for the selected LibUltraPkg/UltraPack route.
+- Missing `pkgfmt`: blocks only the Python `pprpack.py` route.
+- UltraPack route equivalence, exact WP0 PPR SELF eboot, PPSA99576 package inputs, firmware 13.60 compatibility, PlayGo/install/storage/rollback and post-install SHA-256 read-back: OPEN / UNVERIFIED.
+- Issue #164's `downloadDataSize >= 256 MiB` is a firmware 13.00 observation; verify units and current target firmware requirements.
+- The next gate is a proposed read-only inspection of the archive/GUI and package plan. No GUI/packer execution, build, signing, package creation, installation, console launch or hardware test is authorized by this correction.
+
+The APR-disabled PREAD acceptance criteria, exact WP0 APR-disable/all-submit-path proof requirement, INFO log requirements, Layer A/Layer B read evidence, Stage 4 APR lifecycle gate and Sony NG-1–NG-8 remain unchanged. Live APR remains NO-GO.
