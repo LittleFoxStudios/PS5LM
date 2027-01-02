@@ -1,10 +1,10 @@
 # PS5LM Stateful — Current Status
 
-**Last updated:** 2027-01-01  
-**Current phase:** WP0 Phase 3.6A — the single 128K / 16K output / 16K M4 PREAD diagnostic on PPSA99576 remains the latest hardware result. Normal-path functional, forced-output, seq0 invariance and seq1 cleanup checks PASS; the strict combined-latency gate FAILS at 82.4973 s versus <15 s. REVIEW_53 is complete as a design-only APR retirement/teardown review with verdict DESIGN-READY-WITH-OPEN-API-GATES. It records six source-level ownership/lifetime defects and a proposed model-owned command ledger, graph-operation lease, idempotent retirement, lock separation and arena quarantine. No implementation, test or build was performed. Gate A remains OPEN / NO-GO for live APR; Gate B remains PARTIAL; the full WP0 matrix remains incomplete.  
-**Current gate:** REVIEW_53's remediation architecture is a PROPOSAL, not an implementation decision. Its eight Sony native API gates (NG-1–NG-8: ABI/NIDs, submit errors, wait success/error, cancellation/timeout, concurrent waits, in-flight reset/unmap, and process termination) remain UNVERIFIED. Keep `LLAMA_APR_DISABLE=1` / PREAD fallback as the baseline. The latest PREAD run used 131,008 / 131,072 unified-KV cells and generated 16,384 forced output tokens; combined latency was 82.4973 s, so the strict latency gate remains FAIL.  
-**Current restrictions:** Continue only read-only evidence gathering and documentation. No APR source/header/patch/build-script changes, runtime configuration changes, tests, builds, signing, packaging, PPR packer execution, transfer, installation, deployment, console launch/cleanup, additional hardware runs, or APR activation is authorized. REVIEW_53 does not authorize implementation. Obtain authoritative Sony evidence for NG-1–NG-8 before reconsidering live APR. Keep `PPSA99575` and `/home/josh/src/PS5LM-wp0` protected. Product-profile M4 remains 8K; the completed 16K M4 run was engineering stress. Production Stateful integration remains unauthorized.  
-**Implementation status:** REVIEW_47 remains the immutable PREAD baseline (`eboot.bin` SHA-256 `30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af`; app-args unchanged). The 128K / 16K output / 16K M4 run remains overall FAIL on latency despite normal-path output/invariance/cleanup PASS. Point-sampled Direct Memory reserve, actual MoE allocation and total GPU allocation stability remain UNVERIFIED. REVIEW_53's source identities and six defect findings are OWNER-REPORTED from its diagnostic worktree; its published report package is independently hash-verified by ChatGPT (9/9). The report says APR code remains in local dirty submodule changes, not committed upstream; this was not independently inspected in WSL. No remediation has been implemented or tested. Keep `LLAMA_APR_DISABLE=1` / PREAD fallback; Phase 1 implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
+**Last updated:** 2027-01-02  
+**Current phase:** WP0 Phase 3.6A — the latest hardware result remains the single 128K / 16K output / 16K M4 PREAD diagnostic on PPSA99576. Normal-path functional, forced-output, seq0 invariance and seq1 cleanup checks PASS; the strict combined-latency gate FAILS at 82.4973 s versus <15 s. The project has adopted a PPR-first validation sequence so the packaged /app0 model path can be tested with APR disabled before APR lifecycle remediation. REVIEW_53 remains the latest completed APR lifecycle design review.  
+**Current gate:** REVIEW_55 — PPR packaging and APR-disabled PREAD preflight. **APPROVED READ-ONLY ONLY.** Remote GitHub verification confirms all six tracked tools/pprpack files exactly match cobanov/PS5LM main. The PPR build script contains a separate PPR SELF output. Gate B remains PARTIAL overall because exact WP0 PPR eboot provenance, donor/modulus, local SDK/toolchain, PlayGo, firmware 13.60 install/rollback and destination storage remain unresolved. Gate A remains OPEN / NO-GO for live APR; Sony NG-1–NG-8 remain UNVERIFIED.  
+**Current restrictions:** Only read-only REVIEW_55 inspection and documentation are authorized. No source/header/test/build-script change, runtime configuration change, test execution, diagnostic build, signing, packer execution, package creation, transfer, installation, deployment, console launch/cleanup, additional hardware run, or APR activation is authorized. Stages 2–5 of the PPR-first route each require separate explicit approval. Keep PPSA99575 and /home/josh/src/PS5LM-wp0 protected. Product-profile M4 remains 8K; the 16K M4 run was engineering stress. Production Stateful integration remains unauthorized.  
+**Implementation status:** REVIEW_47 remains the immutable PREAD baseline (eboot.bin SHA-256 30be5a9d439ed0eccb894d78fd93adce387a972fc67e5a9b2dd8dda3f121e8af; app-args unchanged). No PPR integration or APR lifecycle remediation has been implemented. Tracked patch 0041 contains an early LLAMA_APR_DISABLE return before resolver/Direct Memory setup; patch 0040 contains MoE read-request counters and INFO output; however, exact WP0 diagnostic source/ELF provenance, counter availability, logging configuration and PREAD syscall tracing method remain UNVERIFIED. Keep LLAMA_APR_DISABLE=1 / PREAD as the intended Stage 3 test mode. REVIEW_53's lifecycle design remains PROPOSAL — NOT IMPLEMENTATION APPROVAL. Sony NG-1–NG-8 remain UNVERIFIED; live APR remains NO-GO.
 
 ## 1. Verified Git baseline and scope
 
@@ -2353,3 +2353,52 @@ REVIEW_53's NG-1 through NG-8 remain UNVERIFIED: official ABI/NID/export matchin
 **Next gate:** read-only closure of NG-1–NG-8 and resolution of the design carry-forwards above. Gate A remains OPEN / NO-GO; keep `LLAMA_APR_DISABLE=1` / PREAD fallback. Gate B remains PARTIAL and the complete WP0 matrix remains incomplete. No implementation, test, build, package, install, deployment, console activity, extra hardware run or APR activation is authorized. Phase 1 Stateful integration remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
 
 See [the focused REVIEW_53 checkpoint record](audits/WP0_PHASE3_6A_REVIEW53_APR_RETIREMENT_DESIGN_REVIEW.md) and [the published REVIEW_53 evidence package](https://github.com/LittleFoxStudios/GPT/tree/main/SCRATCH/TEST_REVIEW/REVIEW_53).
+
+## 61. WP0 Phase 3.6A — REVIEW_55 PPR-first, APR-disabled PREAD preflight approved (2027-01-02)
+
+**APPROVED: READ-ONLY REVIEW_55 PREFLIGHT ONLY.** The accepted route separates PPR/package-path validation from live APR lifecycle remediation. The next review will inspect local donor/modulus feasibility, exact WP0 diagnostic ELF provenance, a matching PPR eboot route, title staging, /app0 model-path validation, and firmware 13.60 install/storage/rollback conditions. No build, signing, packer execution, package creation, installation, transfer, launch, or hardware test is authorized.
+
+### 61.1 Remote GitHub source verification
+
+ChatGPT independently fetched the six files under tools/pprpack/ from LittleFoxStudios/PS5LM at this branch and cobanov/PS5LM main. All six exact Git blob identifiers match:
+
+| File | Git blob SHA-1 |
+|---|---|
+| Makefile | 52b4cb3d96adf2979a20323fdc2167054a956da5 |
+| README.md | 75f9cad34913a5e2006f5c9043c58aefdf8fd0ff |
+| crypto.c | c8b12f31691d8e2054607ba2be605e5e4bd5f6f6 |
+| crypto.h | ded69360e4a17477d1351576eff969ecf1f0ba14 |
+| pprpack.c | cb865a6ed8f3490b07660fa8e0425886b49075f7 |
+| pprpack.py | 01d48716071ba131167aeb937d04444cfdf4ab04 |
+
+The tracked scripts/build-app.sh contains distinct commands for the normal eboot and PPR SELF output at lines 329–330. This closes remote source presence/provenance, not the identity or availability of a PPR eboot generated from the exact WP0 diagnostic ELF. Local D:\CODEX source/toolchain/file evidence remains to be inspected by REVIEW_55.
+
+### 61.2 APR-disable source path and runtime proof limits
+
+The tracked 0041 patch checks LLAMA_APR_DISABLE at the start of APR engine init(), emits PS5 APR disabled via LLAMA_APR_DISABLE, and returns before file resolution and Direct Memory allocation. The engine is inactive by default, and 0041/0042 non-APR read routing is guarded by the active state. The tracked 0040 patch defines and updates MoE read-request counters and emits an INFO-level file-read summary.
+
+**Important qualification:** the APR engine object/model teardown still occurs. The intended disabled path prevents outstanding native APR commands from being submitted; it does not bypass ordinary model destruction. A clean disabled-mode exit does not validate active-DMA scheduler-error teardown, fatal abort, or monitor force-kill behavior. Exact WP0 source-to-binary parity and complete submit-path gating must be verified before any Stage 3 launch.
+
+### 61.3 Stage 3 evidence refinements
+
+The future Stage 3 PPR/PREAD smoke test must not rely on zero/uninitialized APR counters. Primary evidence is the explicit disable INFO banner, verified early-return/all-submit-path source-to-binary control flow, absence of resolver/active messages in a complete INFO-level log capture, and a traceable PREAD path. APR counters are supporting evidence only.
+
+Layer A (logical MoE reads) requires confirmation that the exact WP0 source/ELF contains the 0040 instrumentation. The retrieved patch defines misses, read_calls, read_ranges and read_bytes and updates them in the expert-fill path; there is no separate compile-time debug guard visible around those patch additions. Nevertheless, the exact WP0 build and runtime availability remain UNVERIFIED. The test must use a fresh process and newly created MoE cache instance so the in-process expert cache is cold. Do not claim the OS/filesystem page cache is cold. The existing counters are cache-lifetime cumulative, not M4-only.
+
+Layer B (actual POSIX pread execution) requires either a reliable existing syscall trace filtered to the GGUF file descriptor/path, or narrowly scoped instrumentation at the successful POSIX pread call in pread_full(). REVIEW_55 must assess trace feasibility. If no suitable trace exists, the instrumentation requires separate diagnostic source/build approval; it is not authorized by this checkpoint. Throughput similarity and logical read counters are not substitutes.
+
+Before relying on the presence or absence of INFO messages, verify the effective log threshold and complete capture sink from before model initialization through shutdown. Include a graceful process exit and recorded exit result after bounded inference. This verifies ordinary disabled-mode teardown only; it does not close REVIEW_52/53 active-APR hazards.
+
+### 61.4 Five-stage route and authorization
+
+1. **Stage 1 — REVIEW_55:** read-only preflight. APPROVED.
+2. **Stage 2 — minimal PPR integration:** exact /data + /app0 allowlist, tests and reproducible WP0 PPR build/staging procedure. PROPOSED; separate implementation approval required.
+3. **Stage 3 — PPR package/install/launch with APR disabled:** keep LLAMA_APR_DISABLE=1 and moe_stream enabled; prove /app0 model identity, Layer A logical reads, Layer B actual PREAD, complete INFO capture, bounded inference and graceful exit. PROPOSED; separate build/package/install/launch approval required.
+4. **Stage 4 — APR lifecycle remediation:** REVIEW_52/53 defects and Sony NG-1–NG-8. Design candidate only; separate implementation/test approval required.
+5. **Stage 5 — APR activation proof:** resolver success, native command submission/completion and actual DMA, then matched PREAD comparison. NOT AUTHORIZED; only after Stage 4 acceptance and API gates close.
+
+### 61.5 Remaining blockers and next gate
+
+Gate A remains OPEN / NO-GO for live APR. Gate B remains PARTIAL despite verified remote PPR source provenance. Exact WP0 PPR eboot, local donor/modulus and packer assumptions, SDK/toolchain, PlayGo metadata, firmware 13.60 installation/rollback, actual destination storage, instrumentation availability, log capture and syscall-trace feasibility remain to be established. The full WP0 matrix remains incomplete; the 82.4973 s result remains a strict-latency FAIL. Phase 1 Stateful implementation remains PROPOSED — NOT IMPLEMENTATION APPROVAL.
+
+See [REVIEW_55 PPR-packaged PREAD preflight](audits/WP0_PHASE3_6A_REVIEW55_PPR_PACKAGED_PREAD_PREFLIGHT.md).
